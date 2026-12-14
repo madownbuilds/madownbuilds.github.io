@@ -403,49 +403,94 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
                  re.sub(r"[^0-9.].*$", "", version)]
         wanted = []
         for form in dict.fromkeys(f for f in forms if f):
-            wanted = [l for l in release_links if form in l]
+            wanted = [l for l in release_links
+                      if form in l or form.replace(".", "-") in l]
             if wanted:
                 break
         if not wanted:
+            # Older than the app page lists: guess slug forms (APKMirror
+            # uses dots for some apps, dashes for others), then search.
             app_name = slug.split("/")[-1]
             trimmed = forms[-1] if forms else version
-            guess = (f"https://www.apkmirror.com/apk/{slug}/"
-                     f"{app_name}-{trimmed}-release/")
-            wanted = [guess]
-        release_url = wanted[0]
+            for form in dict.fromkeys(
+                    [trimmed, trimmed.replace(".", "-"), version]):
+                wanted.append(f"https://www.apkmirror.com/apk/{slug}/"
+                              f"{app_name}-{form}-release/")
+            search = ("https://www.apkmirror.com/?post_type=app_release"
+                      "&searchtype=apk&s="
+                      + urllib.parse.quote(f"{app_name} {trimmed}"))
+            try:
+                spage = fs.get(search)
+                for l in find_links(spage, search):
+                    l = l.split("#")[0]
+                    if (f"/apk/{slug}/" in l and "-release/" in l
+                            and (trimmed in l
+                                 or trimmed.replace(".", "-") in l)):
+                        wanted.append(l)
+            except Exception as e:  # noqa: BLE001
+                log(f"APKMirror search failed ({e})")
+        release_candidates = wanted
     else:
         if not release_links:
             raise RuntimeError(f"no release links on {app_url}")
-        release_url = release_links[0]
-        m = re.search(r"-([\d][\w.]*)-release/", release_url)
+        release_candidates = release_links[:1]
+        m = re.search(r"-([\d][\w.]*)-release/", release_candidates[0])
         version = m.group(1) if m else "unknown"
-    log(f"APKMirror release page: {release_url}")
-    page = fs.get(release_url)
-    # Variant rows: prefer arm64-v8a single APK, then universal/noarch APK,
-    # then arm64 bundle only as a last resort is refused (split output).
-    rows = re.findall(r"<tr.*?</tr>", page, re.S | re.I)
-    candidates = []
-    for row in rows:
-        if "downloadButton" not in row and "/download/" not in row:
+    page = None
+    release_url = None
+    for cand in release_candidates:
+        log(f"APKMirror release page: {cand}")
+        p = fs.get(cand)
+        title = re.search(r"<title>([^<]*)</title>", p, re.I)
+        if title and "page not found" in title.group(1).lower():
+            log("APKMirror: page not found, trying next form")
             continue
-        text = re.sub(r"<[^>]+>", " ", row)
-        is_bundle = "BUNDLE" in text.upper()
-        is_arm64 = "arm64-v8a" in text
-        hrefs = [h for h in find_links(row, release_url) if "/download/" in h]
-        if hrefs:
-            score = (0 if is_arm64 else 1, 1 if is_bundle else 0)
-            candidates.append((score, hrefs[0], text.strip()[:120]))
+        page, release_url = p, cand
+        break
+    if page is None:
+        raise RuntimeError(
+            f"no APKMirror release page for {slug} {version} "
+            f"(tried {len(release_candidates)} forms)")
+    # Variant rows: download anchors carry class downloadButton and hrefs
+    # like ...-android-apk-download/. Prefer arm64-v8a single APK, then
+    # universal/noarch APK; bundle-only is refused (split output).
+    def row_candidates(html_text):
+        out = []
+        for row in re.findall(r"<tr.*?</tr>", html_text, re.S | re.I):
+            anchors = re.findall(
+                r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>', row, re.I)
+            hrefs = []
+            for a in anchors:
+                m = re.search(r'href="([^"]+)"', a)
+                if m:
+                    hrefs.append(urllib.parse.urljoin(
+                        release_url, html.unescape(m.group(1))))
+            if not hrefs:
+                hrefs = [h for h in find_links(row, release_url)
+                         if h.rstrip("/").endswith("-download")]
+            if hrefs:
+                text = re.sub(r"<[^>]+>", " ", row)
+                score = (0 if "arm64-v8a" in text else 1,
+                         1 if "BUNDLE" in text.upper() else 0)
+                out.append((score, hrefs[0], text.strip()[:120]))
+        return out
+
+    candidates = row_candidates(page)
     if not candidates:
-        # Single-variant page: direct download button.
-        hrefs = [h for h in find_links(page, release_url)
-                 if "downloadButton" in h or h.rstrip("/").endswith("/download")]
-        if not hrefs:
-            title = re.search(r"<title>([^<]*)</title>", page, re.I)
-            raise RuntimeError(
-                f"no download variant found on {release_url} "
-                f"(page {len(page)} bytes, title "
-                f"{title.group(1).strip()[:80] if title else '?'!r})")
-        candidates = [((0, 0), hrefs[0], "direct")]
+        # Single-variant page: direct download button(s).
+        anchors = re.findall(
+            r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>', page, re.I)
+        for a in anchors:
+            m = re.search(r'href="([^"]+)"', a)
+            if m:
+                candidates.append(((0, 0), urllib.parse.urljoin(
+                    release_url, html.unescape(m.group(1))), "direct"))
+    if not candidates:
+        title = re.search(r"<title>([^<]*)</title>", page, re.I)
+        raise RuntimeError(
+            f"no download variant found on {release_url} "
+            f"(page {len(page)} bytes, title "
+            f"{title.group(1).strip()[:80] if title else '?'!r})")
     candidates.sort(key=lambda c: c[0])
     if candidates[0][0][1] == 1:
         raise RuntimeError(
@@ -453,11 +498,19 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
     variant_url = candidates[0][1]
     log(f"APKMirror variant: {variant_url}")
     page = fs.get(variant_url)
-    dl = [h for h in find_links(page, variant_url) if "download-link" in h]
-    if not dl:
-        m = re.search(r'id="download-link"[^>]*href="([^"]+)"', page)
-        if m:
-            dl = [urllib.parse.urljoin(variant_url, html.unescape(m.group(1)))]
+    dl = []
+    anchors = re.findall(r"<a[^>]+>", page, re.I)
+    for pred in (lambda a: 'id="download-link"' in a,
+                 lambda a: "download-link" in a):
+        for a in anchors:
+            if pred(a):
+                m = re.search(r'href="([^"]+)"', a)
+                if m:
+                    dl = [urllib.parse.urljoin(
+                        variant_url, html.unescape(m.group(1)))]
+                    break
+        if dl:
+            break
     if not dl:
         raise RuntimeError(f"no download-link on {variant_url}")
     headers = {"User-Agent": fs.ua, "Referer": variant_url}
