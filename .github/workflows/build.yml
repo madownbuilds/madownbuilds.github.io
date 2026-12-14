@@ -1,0 +1,145 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Variant to build
+        type: choice
+        default: ALL
+        options:
+          - ALL
+          - gboard-jasonwu
+          - photos-madkarma
+          - instagram-reseam
+          - instagram-piko
+          - pinterest-reseam
+          - protonvpn-reseam
+          - reddit-reseam
+          - reddit-morphe
+          - twitter-piko
+          - twitter-reseam
+          - youtube-reseam
+          - youtube-morphe
+          - ytmusic-reseam
+          - ytmusic-morphe
+          - sangeet-encore
+      channel:
+        description: Channel
+        type: choice
+        default: both
+        options:
+          - stable
+          - beta
+          - both
+      targets:
+        description: "Internal: comma list of variant:channel (used by the 15-minute check; overrides app/channel)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: madownbuilds-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    services:
+      flaresolverr:
+        image: ghcr.io/flaresolverr/flaresolverr:latest
+        ports:
+          - 8191:8191
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      FLARESOLVERR_URL: http://localhost:8191
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch signing material from private vault
+        uses: actions/checkout@v4
+        with:
+          repository: madownbuilds/madownbuilds-vault
+          ssh-key: ${{ secrets.VAULT_DEPLOY_KEY }}
+          path: .vault
+          sparse-checkout: |
+            signing
+            private-variants.json
+          persist-credentials: false
+
+      - name: Stage signing material
+        run: |
+          cp -r .vault/signing ./signing
+          cp .vault/private-variants.json ./private-variants.json
+          rm -rf .vault
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download patcher CLIs
+        run: |
+          mkdir -p work/tools
+          gh release download --repo Reseam/reseam --pattern "reseam-linux-x64" --dir work/tools
+          mv work/tools/reseam-linux-x64 work/tools/reseam
+          chmod +x work/tools/reseam
+          gh release download --repo MorpheApp/morphe-desktop --pattern "morphe-desktop-*-all.jar" --dir work/tools
+          mv work/tools/morphe-desktop-*-all.jar work/tools/morphe.jar
+          gh release download --repo REAndroid/APKEditor --pattern "APKEditor-*.jar" --dir work/tools
+          mv work/tools/APKEditor-*.jar work/tools/apkeditor.jar
+          work/tools/reseam --version
+          java -jar work/tools/morphe.jar --version || true
+          echo "AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)" >> "$GITHUB_ENV"
+
+      - name: Wait for FlareSolverr
+        run: |
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8191/health && break || sleep 2
+          done
+
+      - name: Build
+        run: |
+          python3 scripts/madown.py build \
+            --targets "${{ inputs.targets }}" \
+            --app "${{ inputs.app }}" \
+            --channel "${{ inputs.channel }}"
+
+      - name: Commit updated site data
+        if: always()
+        run: |
+          rm -rf signing
+          git config user.name "madownbuilds-bot"
+          git config user.email "actions@github.com"
+          git add docs/data.json
+          if git diff --cached --quiet; then
+            echo "data.json unchanged"
+          else
+            git commit -m "Update build data [skip ci]"
+            for i in 1 2 3 4 5; do
+              git pull --rebase origin main && git push && break
+              echo "push attempt $i failed; retrying in 10s"
+              sleep 10
+            done
+          fi
+
+      - name: Fail if any target failed
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          try:
+              summary = json.load(open("work/summary.json"))
+          except FileNotFoundError:
+              print("no summary written; build step must have crashed")
+              sys.exit(1)
+          failures = summary.get("failures", [])
+          if failures:
+              print("Failed targets:", ", ".join(failures))
+              sys.exit(1)
+          print("All targets built successfully")
+          EOF

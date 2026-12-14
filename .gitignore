@@ -1,0 +1,6 @@
+signing/
+work/
+out/
+__pycache__/
+*.apk
+private-variants.json
