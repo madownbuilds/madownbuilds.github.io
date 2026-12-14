@@ -373,7 +373,7 @@ def apkmirror_download(slug, version, dest):
     None for latest). Sequential with backoff; returns (path, version)."""
     app_url = f"https://www.apkmirror.com/apk/{slug}/"
     last_err = None
-    for attempt, wait in enumerate([0, 15, 45, 90]):
+    for attempt, wait in enumerate([0, 10, 30, 60]):
         if wait:
             log(f"APKMirror retry in {wait}s ({last_err})")
             time.sleep(wait)
@@ -481,8 +481,25 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
         vpage = fs.get(vurl)
         dl = download_link(vpage, vurl)
         if not dl:
-            log(f"APKMirror variant has no download-link: {vurl}")
-            continue
+            # Proven flow: variant page -> downloadButton href -> page
+            # containing id="download-link" with the direct file URL.
+            btn_hrefs = []
+            for a in re.findall(
+                    r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>',
+                    vpage, re.I):
+                m = re.search(r'href="([^"]+)"', a)
+                if m and not m.group(1).startswith("#"):
+                    btn_hrefs.append(urllib.parse.urljoin(
+                        vurl, html.unescape(m.group(1))))
+            for burl in btn_hrefs:
+                bpage = fs.get(burl)
+                dl = download_link(bpage, burl)
+                if dl:
+                    break
+            if not dl:
+                log(f"APKMirror variant has no download-link: {vurl} "
+                    f"(downloadButton hrefs {btn_hrefs[:3]})")
+                continue
         text = re.sub(r"<[^>]+>", " ", vpage)
         text = re.sub(r"\s+", " ", text)
         is_bundle = bool(re.search(r"\bBUNDLE\b", text))
