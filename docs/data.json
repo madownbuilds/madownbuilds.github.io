@@ -63,7 +63,7 @@
     },
     "protonvpn-reseam": {
       "app": "Proton VPN",
-      "provider": "Reseam",
+      "provider": "Cossale",
       "channels": {
         "stable": {
           "status": "pending"

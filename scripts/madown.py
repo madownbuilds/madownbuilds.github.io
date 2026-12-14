@@ -300,29 +300,65 @@ def supported_stock_version(patches, package):
 # --------------------------------------------------------------- APKMirror
 
 class FlareSolverr:
+    """One browser session per download so Cloudflare clearance cookies
+    persist across app page -> release page -> variant page. Without a
+    session every request starts cold and APKMirror serves the challenge
+    page, which parses as 'no download variant found'."""
+
     def __init__(self):
         self.base = os.environ.get("FLARESOLVERR_URL", "http://localhost:8191")
         self.cookies = {}
         self.ua = UA
+        self.session = None
+        try:
+            resp = self._call({"cmd": "sessions.create"})
+            self.session = resp.get("session")
+        except Exception as e:  # noqa: BLE001 - session is best-effort
+            log(f"FlareSolverr session create failed ({e}); continuing cold")
 
-    def get(self, url):
-        body = json.dumps({"cmd": "request.get", "url": url,
-                           "maxTimeout": 120000}).encode()
+    def _call(self, payload):
+        body = json.dumps(payload).encode()
         req = urllib.request.Request(
             self.base + "/v1", data=body,
             headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=180) as r:
-            resp = json.loads(r.read())
+        with urllib.request.urlopen(req, timeout=200) as r:
+            return json.loads(r.read())
+
+    def close(self):
+        if self.session:
+            try:
+                self._call({"cmd": "sessions.destroy",
+                            "session": self.session})
+            except Exception:  # noqa: BLE001
+                pass
+            self.session = None
+
+    def get(self, url):
+        payload = {"cmd": "request.get", "url": url, "maxTimeout": 120000}
+        if self.session:
+            payload["session"] = self.session
+        resp = self._call(payload)
         sol = resp.get("solution") or {}
-        if sol.get("status") not in (200, None) and not sol.get("response"):
+        page = sol.get("response") or ""
+        if sol.get("status") not in (200, None) and not page:
             raise RuntimeError(f"FlareSolverr status {sol.get('status')} for {url}")
+        if _is_challenge(page):
+            raise RuntimeError(
+                f"Cloudflare challenge not solved for {url} "
+                f"(status {sol.get('status')}, {len(page)} bytes)")
         self.ua = sol.get("userAgent") or self.ua
         for c in sol.get("cookies") or []:
             self.cookies[c["name"]] = c["value"]
-        return sol.get("response") or ""
+        return page
 
     def cookie_header(self):
         return "; ".join(f"{k}={v}" for k, v in self.cookies.items())
+
+
+def _is_challenge(page_html):
+    head = page_html[:20000].lower()
+    return ("just a moment" in head or "challenges.cloudflare.com" in head
+            or "cf-chl" in head or "attention required" in head)
 
 
 def find_links(page_html, base_url):
@@ -335,24 +371,30 @@ def find_links(page_html, base_url):
 def apkmirror_download(slug, version, dest):
     """Download the arm64-v8a single APK for slug+version (version may be
     None for latest). Sequential with backoff; returns (path, version)."""
-    fs = FlareSolverr()
     app_url = f"https://www.apkmirror.com/apk/{slug}/"
     last_err = None
-    for attempt, wait in enumerate([0, 20, 60, 120]):
+    for attempt, wait in enumerate([0, 15, 45, 90]):
         if wait:
             log(f"APKMirror retry in {wait}s ({last_err})")
             time.sleep(wait)
+        fs = FlareSolverr()  # fresh session per attempt
         try:
             return _apkmirror_once(fs, slug, version, dest, app_url)
         except Exception as e:  # noqa: BLE001 - retried with backoff
             last_err = e
+        finally:
+            fs.close()
     raise RuntimeError(f"APKMirror download failed for {slug} {version}: {last_err}")
 
 
 def _apkmirror_once(fs, slug, version, dest, app_url):
     page = fs.get(app_url)
     links = find_links(page, app_url)
-    release_links = [l for l in links if "-release/" in l]
+    release_links = []
+    for l in links:
+        l = l.split("#")[0]
+        if "-release/" in l and l not in release_links:
+            release_links.append(l)
     if version:
         # Some bundles declare versions with build suffixes APKMirror does
         # not use in URLs (e.g. "...-release-arm64-v8a"); try trimmed forms.
@@ -366,8 +408,9 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
                 break
         if not wanted:
             app_name = slug.split("/")[-1]
+            trimmed = forms[-1] if forms else version
             guess = (f"https://www.apkmirror.com/apk/{slug}/"
-                     f"{app_name}-{version}-release/")
+                     f"{app_name}-{trimmed}-release/")
             wanted = [guess]
         release_url = wanted[0]
     else:
@@ -397,7 +440,11 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
         hrefs = [h for h in find_links(page, release_url)
                  if "downloadButton" in h or h.rstrip("/").endswith("/download")]
         if not hrefs:
-            raise RuntimeError(f"no download variant found on {release_url}")
+            title = re.search(r"<title>([^<]*)</title>", page, re.I)
+            raise RuntimeError(
+                f"no download variant found on {release_url} "
+                f"(page {len(page)} bytes, title "
+                f"{title.group(1).strip()[:80] if title else '?'!r})")
         candidates = [((0, 0), hrefs[0], "direct")]
     candidates.sort(key=lambda c: c[0])
     if candidates[0][0][1] == 1:

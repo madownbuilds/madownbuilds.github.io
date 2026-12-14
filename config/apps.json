@@ -2,7 +2,7 @@
   "providers": {
     "cossale": {
       "kind": "reseam",
-      "label": "Reseam",
+      "label": "Cossale",
       "source": {
         "asset_glob": "*.reseam",
         "host": "https://git.reseam.app",

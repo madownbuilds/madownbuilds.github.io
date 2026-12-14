@@ -17,7 +17,7 @@ when a prerelease newer than stable exists).
 | Google Photos | MadKarma |
 | Instagram | Reseam, Piko |
 | Pinterest | Reseam |
-| Proton VPN | Reseam (Cossale) |
+| Proton VPN | Cossale |
 | Reddit | Reseam, Morphe |
 | Twitter | Piko, Reseam |
 | YouTube | Reseam, Morphe |
