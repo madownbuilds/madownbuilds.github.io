@@ -17,6 +17,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -532,9 +533,6 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
             f"{title.group(1).strip()[:80] if title else '?'!r}, "
             f"variant urls {variant_urls[:5]})")
     scored.sort(key=lambda c: c[0])
-    if scored[0][0][1] == 1:
-        raise RuntimeError(
-            f"only BUNDLE variants for {slug} {version}; refusing split input")
     if scored[0][0][0] == 2:
         raise RuntimeError(
             f"no arm64/universal variant for {slug} {version}: "
@@ -571,7 +569,18 @@ def run_capture(cmd, env_extra=None, timeout=1800):
     env = dict(os.environ)
     if env_extra:
         env.update(env_extra)
-    log("run:", " ".join(str(c) for c in cmd))
+    shown = []
+    hide_next = False
+    for c in cmd:
+        c = str(c)
+        if hide_next:
+            shown.append("***")
+            hide_next = False
+        else:
+            shown.append(c)
+            if "password" in c.lower():
+                hide_next = True
+    log("run:", " ".join(shown))
     proc = subprocess.run(cmd, capture_output=True, text=True,
                           timeout=timeout, env=env)
     output = (proc.stdout or "") + "\n" + (proc.stderr or "")
@@ -704,6 +713,48 @@ def output_name(variant, channel):
     return name
 
 
+def prepare_stock(stock_apk):
+    """APKMirror mostly ships split bundles (.apkm) now. Merge base +
+    arm64 config + en/xxhdpi config + feature splits into one APK with
+    APKEditor so both CLIs get a single-APK input."""
+    with zipfile.ZipFile(stock_apk) as z:
+        names = z.namelist()
+    if "AndroidManifest.xml" in names:
+        return stock_apk
+    splits = [n for n in names if n.endswith(".apk")]
+    if not splits:
+        raise RuntimeError(f"downloaded file has no APKs inside: {names[:10]}")
+    keep = []
+    for n in splits:
+        base = Path(n).name
+        if not base.startswith("split_config."):
+            keep.append(n)  # base + feature splits
+        elif "arm64_v8a" in base or base in (
+                "split_config.en.apk", "split_config.xxhdpi.apk"):
+            keep.append(n)
+    if not any("arm64_v8a" in Path(n).name for n in keep):
+        log(f"stock bundle has no arm64 split (splits: "
+            f"{[Path(n).name for n in splits][:12]}); merging as-is")
+        keep = splits
+    log(f"merging splits: {[Path(n).name for n in keep]}")
+    split_dir = stock_apk.with_suffix(".splits")
+    if split_dir.exists():
+        shutil.rmtree(split_dir)
+    split_dir.mkdir(parents=True)
+    with zipfile.ZipFile(stock_apk) as z:
+        for n in keep:
+            (split_dir / Path(n).name).write_bytes(z.read(n))
+    merged = stock_apk.with_suffix(".merged.apk")
+    if merged.exists():
+        merged.unlink()
+    rc, out = run_capture(
+        ["java", "-jar", str(WORK / "tools" / "apkeditor.jar"),
+         "m", "-i", str(split_dir), "-o", str(merged), "-f"], timeout=900)
+    if rc != 0 or not merged.exists():
+        raise RuntimeError(f"APKEditor merge failed rc={rc}: {out[-800:]}")
+    return merged
+
+
 # --------------------------------------------------------------------- build
 
 def build_variant(cfg, data, variant, channel, signing, bundle_cache):
@@ -747,6 +798,7 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
             _, stock_version = apkmirror_download(
                 variant["apkmirror_slug"], stock_version, stock_apk)
         log(f"{vid} [{channel}]: stock {stock_version}")
+        stock_apk = prepare_stock(stock_apk)
 
         out_apk = OUT / output_name(variant, channel)
         out_apk.parent.mkdir(parents=True, exist_ok=True)

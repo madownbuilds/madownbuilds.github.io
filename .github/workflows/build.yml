@@ -87,6 +87,8 @@ jobs:
           chmod +x work/tools/reseam
           gh release download --repo MorpheApp/morphe-desktop --pattern "morphe-desktop-*-all.jar" --dir work/tools
           mv work/tools/morphe-desktop-*-all.jar work/tools/morphe.jar
+          gh release download --repo REAndroid/APKEditor --pattern "APKEditor-*.jar" --dir work/tools
+          mv work/tools/APKEditor-*.jar work/tools/apkeditor.jar
           work/tools/reseam --version
           java -jar work/tools/morphe.jar --version || true
           echo "AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)" >> "$GITHUB_ENV"
