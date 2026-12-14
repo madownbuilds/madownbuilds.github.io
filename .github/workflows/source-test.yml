@@ -1,0 +1,100 @@
+name: Source test
+
+# Manual only. Downloads one variant's stock APK from one named source
+# and verifies arm64/package/version. Publishes nothing and changes no
+# site data - this is how a fallback source (APKPure/Uptodown) is proven
+# before the day APKMirror actually fails.
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Variant to test
+        type: choice
+        default: protonvpn-reseam
+        options:
+          - gboard-jasonwu
+          - photos-madkarma
+          - instagram-reseam
+          - instagram-piko
+          - pinterest-reseam
+          - protonvpn-reseam
+          - reddit-reseam
+          - reddit-morphe
+          - twitter-piko
+          - twitter-reseam
+          - youtube-reseam
+          - youtube-morphe
+          - ytmusic-reseam
+          - ytmusic-morphe
+          - sangeet-encore
+      source:
+        description: Stock source to force
+        type: choice
+        default: apkpure
+        options:
+          - apkmirror
+          - apkpure
+          - uptodown
+      version:
+        description: "Stock version to pin (blank = current stable stock version)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  source-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      flaresolverr:
+        image: ghcr.io/flaresolverr/flaresolverr:latest
+        ports:
+          - 8191:8191
+    env:
+      FLARESOLVERR_URL: http://localhost:8191
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch private variant definitions
+        uses: actions/checkout@v4
+        with:
+          repository: madownbuilds/madownbuilds-vault
+          ssh-key: ${{ secrets.VAULT_DEPLOY_KEY }}
+          path: .vault
+          sparse-checkout: private-variants.json
+          persist-credentials: false
+
+      - name: Stage private variants
+        run: |
+          cp .vault/private-variants.json ./private-variants.json
+          rm -rf .vault
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download APKEditor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/tools
+          gh release download --repo REAndroid/APKEditor --pattern "APKEditor-*.jar" --dir work/tools
+          mv work/tools/APKEditor-*.jar work/tools/apkeditor.jar
+          echo "AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)" >> "$GITHUB_ENV"
+
+      - name: Wait for FlareSolverr
+        run: |
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8191/health && break || sleep 2
+          done
+
+      - name: Test stock source
+        run: |
+          python3 scripts/madown.py source-test \
+            --variant "${{ inputs.variant }}" \
+            --source "${{ inputs.source }}" \
+            --version "${{ inputs.version }}"

@@ -46,8 +46,22 @@ GENERIC_PATCH_LINES = [
 ]
 
 
+# Strings that must never reach the public Actions log (the disguised
+# variant's real package name and source slugs). Populated per variant
+# in build_variant / cmd_source_test before any download happens.
+REDACT = []
+
+
+def redact(text):
+    text = str(text)
+    for s in REDACT:
+        if s:
+            text = text.replace(s, "<hidden>")
+    return text
+
+
 def log(*args):
-    print("[madown]", *args, file=sys.stderr, flush=True)
+    print("[madown]", *(redact(a) for a in args), file=sys.stderr, flush=True)
 
 
 def load_config():
@@ -636,6 +650,26 @@ def _download_verified(url, dest, headers=None):
     return dest
 
 
+def _anchors(page_html, base_url):
+    """(url, visible text) for every anchor on the page."""
+    out = []
+    for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+                         page_html, re.I | re.S):
+        text = re.sub(r"<[^>]+>", " ", m.group(2))
+        text = re.sub(r"\s+", " ", html.unescape(text)).strip()
+        out.append((urllib.parse.urljoin(base_url,
+                                         html.unescape(m.group(1))), text))
+    return out
+
+
+def _file_link(page_html, patterns):
+    for pat in patterns:
+        m = re.search(pat, page_html, re.I)
+        if m:
+            return html.unescape(m.group(1))
+    return None
+
+
 def apkpure_download(variant, version, dest):
     slug = variant.get("apkpure_slug")
     package = variant["package"]
@@ -645,23 +679,39 @@ def apkpure_download(variant, version, dest):
     try:
         versions_url = f"https://apkpure.com/{slug}/{package}/versions"
         page = fs.get(versions_url)
-        links = find_links(page, versions_url)
+        # Download pages are /<slug>/<package>/download/<version>.
+        dl_links = [u for u, _ in _anchors(page, versions_url)
+                    if f"/{package}/download/" in u]
         wanted = None
-        for link in links:
-            if version and version in link and "download" in link:
-                wanted = link
-                break
+        if version:
+            wanted = next((u for u in dl_links
+                           if u.rstrip("/").endswith("/" + version)), None)
+            if not wanted:
+                wanted = (f"https://apkpure.com/{slug}/{package}"
+                          f"/download/{version}")
+        elif dl_links:
+            wanted = dl_links[0]  # newest first; version unpinned
         if not wanted:
             raise RuntimeError(f"APKPure has no download for {version}")
+        log(f"APKPure download page: {wanted}")
         dl_page = fs.get(wanted)
-        m = re.search(r'href="(https://[^"]+\.(?:apk|xapk|apkm)[^"]*)"',
-                      dl_page)
-        if not m:
-            raise RuntimeError("no APKPure file link found")
+        # The file itself is served from d.apkpure.com/b/APK|XAPK/<pkg>
+        # (no file extension), linked from the download button.
+        file_url = _file_link(dl_page, [
+            r'href="(https://d\.apkpure\.com/b/[^"]+)"',
+            r'id="download_link"[^>]*href="([^"]+)"',
+            r'href="([^"]+)"[^>]*id="download_link"',
+            r'href="(https://[^"]+\.(?:apk|xapk|apkm)(?:\?[^"]*)?)"',
+        ])
+        if not file_url:
+            cands = [u for u, _ in _anchors(dl_page, wanted)
+                     if "download" in u][:8]
+            raise RuntimeError(
+                f"no APKPure file link found (candidates {cands})")
         headers = {"User-Agent": fs.ua, "Referer": wanted}
         if fs.cookies:
             headers["Cookie"] = fs.cookie_header()
-        _download_verified(html.unescape(m.group(1)), dest, headers)
+        _download_verified(file_url, dest, headers)
         return dest, version
     finally:
         fs.close()
@@ -674,24 +724,50 @@ def uptodown_download(variant, version, dest):
     fs = FlareSolverr()
     try:
         base = f"https://{slug}.en.uptodown.com/android"
-        page = fs.get(base + "/versions")
-        links = find_links(page, base + "/versions")
-        wanted = None
-        for link in links:
-            if version and version.replace(".", "-") in link:
-                wanted = link
-                break
-        if not wanted:
-            raise RuntimeError(f"Uptodown has no download for {version}")
-        dl_page = fs.get(wanted)
-        m = re.search(r'href="(https://[^"]+\.(?:apk|xapk)[^"]*)"', dl_page)
-        if not m:
-            raise RuntimeError("no Uptodown file link found")
-        headers = {"User-Agent": fs.ua, "Referer": wanted}
-        if fs.cookies:
-            headers["Cookie"] = fs.cookie_header()
-        _download_verified(html.unescape(m.group(1)), dest, headers)
-        return dest, version
+        versions_url = base + "/versions"
+        page = fs.get(versions_url)
+        # Version entries link to /android/download/<numeric id>; the
+        # version number itself is in the entry's visible text. Several
+        # entries can share a version (arch / min-SDK variants) - prefer
+        # an xapk/arm64-looking one, the arm64 gate has the final say.
+        entries = [(u, t) for u, t in _anchors(page, versions_url)
+                   if "/android/download/" in u]
+        if version:
+            matches = [(u, t) for u, t in entries
+                       if version in t or version in u
+                       or version.replace(".", "-") in u]
+        else:
+            matches = entries[:1]
+        if not matches:
+            raise RuntimeError(
+                f"Uptodown has no download for {version} "
+                f"(entries seen: {[t[:60] for _, t in entries[:6]]})")
+        matches.sort(key=lambda e: (
+            0 if "arm64" in e[1].lower() else
+            1 if "xapk" in e[1].lower() else 2))
+        last_err = None
+        for wanted, text in matches[:4]:
+            try:
+                log(f"Uptodown download page: {wanted} ({text[:80]})")
+                dl_page = fs.get(wanted)
+                # The file is served from dw.uptodown.com/dwn/<token>
+                # (no file extension), in the download button's
+                # data-url or a plain href.
+                file_url = _file_link(dl_page, [
+                    r'(https://dw\.uptodown\.com/dwn/[^"\'\s]+)',
+                    r'href="(https://[^"]+\.(?:apk|xapk)(?:\?[^"]*)?)"',
+                ])
+                if not file_url:
+                    raise RuntimeError("no Uptodown file link found")
+                headers = {"User-Agent": fs.ua, "Referer": wanted}
+                if fs.cookies:
+                    headers["Cookie"] = fs.cookie_header()
+                _download_verified(file_url, dest, headers)
+                return dest, version
+            except Exception as e:  # noqa: BLE001 - next variant entry
+                log(f"Uptodown entry failed: {e}")
+                last_err = e
+        raise RuntimeError(f"Uptodown download failed: {last_err}")
     finally:
         fs.close()
 
@@ -935,11 +1011,20 @@ def prepare_stock(stock_apk):
         base = Path(n).name
         if base.startswith("split_i18n_") and "_en" not in base:
             continue  # non-English language splits only add weight
-        if not base.startswith("split_config."):
+        if base.startswith("split_config."):
+            # APKMirror .apkm naming
+            if "arm64_v8a" in base or base in (
+                    "split_config.en.apk", "split_config.xxhdpi.apk"):
+                keep.append(n)
+        elif base.startswith("config."):
+            # APKPure/Uptodown .xapk naming: config.<qualifier>.apk.
+            # Keep only arm64 + English + xxhdpi; merging another
+            # arch's config split would fight the arm64 one.
+            if base in ("config.arm64_v8a.apk", "config.en.apk",
+                        "config.xxhdpi.apk"):
+                keep.append(n)
+        else:
             keep.append(n)  # base + feature splits
-        elif "arm64_v8a" in base or base in (
-                "split_config.en.apk", "split_config.xxhdpi.apk"):
-            keep.append(n)
     if not any("arm64_v8a" in Path(n).name for n in keep):
         # Native code lives in base.apk for these apps; the trimmed
         # selection above is still correct, no need to merge everything.
@@ -976,13 +1061,22 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
         "channels": {}})
     entry["app"] = variant["app"]
     entry["provider"] = cfg["providers"][provider_id]["label"]
+    if variant.get("disguise"):
+        for key in ("package", "expected_package", "apkmirror_slug",
+                    "apkpure_slug", "uptodown_slug"):
+            if variant.get(key):
+                REDACT.append(variant[key])
+                # Slug segments alone (e.g. the app-name part used in
+                # APKMirror search queries) identify it just as well.
+                REDACT.extend(p for p in re.split(r"[/\-]", variant[key])
+                              if len(p) > 3)
     entry["original_package"] = None if variant.get("disguise") else variant["package"]
     entry["disguise"] = bool(variant.get("disguise"))
     prev = entry["channels"].get(channel, {})
 
     def fail(msg):
         entry["channels"][channel] = {**prev, "status": "failed",
-                                      "error": str(msg)[:500],
+                                      "error": redact(msg)[:500],
                                       "attempted_at": datetime.now(timezone.utc)
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")}
         save_data(data)
@@ -1222,6 +1316,66 @@ def cmd_check(args):
     return 0
 
 
+def cmd_source_test(args):
+    """Download one variant's stock APK from ONE named source and verify
+    it (arm64, package, version). Publishes nothing, touches no site
+    data - this is how a fallback source earns trust before the day
+    APKMirror actually fails."""
+    cfg = load_config()
+    variant = next((v for v in cfg["variants"] if v["id"] == args.variant),
+                   None)
+    if variant is None:
+        log(f"source-test: unknown variant {args.variant}")
+        return 1
+    if variant.get("disguise"):
+        for key in ("package", "expected_package", "apkmirror_slug",
+                    "apkpure_slug", "uptodown_slug"):
+            if variant.get(key):
+                REDACT.append(variant[key])
+                REDACT.extend(p for p in re.split(r"[/\-]", variant[key])
+                              if len(p) > 3)
+    version = args.version or None
+    if version == "latest":
+        version = None  # exercise the unpinned path explicitly
+    elif version is None:
+        data = load_data()
+        version = (data["variants"].get(args.variant, {})
+                   .get("channels", {}).get("stable", {})
+                   .get("stock_version"))
+    log(f"source-test: {args.variant} from {args.source}, "
+        f"version {version or '(latest)'}")
+    WORK.mkdir(parents=True, exist_ok=True)
+    dest = WORK / "stock" / f"source-test-{args.variant}.apk"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        dest.unlink()
+    os.environ["MADOWN_FORCE_SOURCE"] = args.source
+    try:
+        download_stock(variant, version, dest)
+        prepared = prepare_stock(dest)
+        info = verify_apk(prepared, check_abis=False)
+    except Exception as e:  # noqa: BLE001
+        log(f"source-test FAILED: {e}")
+        return 1
+    log(f"source-test downloaded: package {info['package']}, "
+        f"version {info['version_name']}, abis {info['abis']}, "
+        f"size {info['size']}")
+    if info["package"] and info["package"] != variant["package"]:
+        log(f"source-test FAILED: package {info['package']} != "
+            f"expected {variant['package']}")
+        return 1
+    if version and info["version_name"] and \
+            not (info["version_name"] == version
+                 or version.startswith(info["version_name"])
+                 or info["version_name"].startswith(
+                     re.sub(r"[^0-9.].*$", "", version))):
+        log(f"source-test FAILED: version {info['version_name']} != "
+            f"pinned {version}")
+        return 1
+    log("source-test PASSED")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1232,9 +1386,16 @@ def main():
     b.add_argument("--app", default="ALL")
     b.add_argument("--channel", default="both",
                    choices=["stable", "beta", "both"])
+    s = sub.add_parser("source-test")
+    s.add_argument("--variant", required=True)
+    s.add_argument("--source", required=True,
+                   choices=["apkmirror", "apkpure", "uptodown"])
+    s.add_argument("--version", default="")
     args = ap.parse_args()
     if args.cmd == "check":
         return cmd_check(args)
+    if args.cmd == "source-test":
+        return cmd_source_test(args)
     return cmd_build(args)
 
 
