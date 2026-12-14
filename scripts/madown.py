@@ -1,0 +1,815 @@
+#!/usr/bin/env python3
+"""madownbuilds build engine.
+
+Subcommands:
+  check [--dispatch]   Compare provider bundle versions against docs/data.json.
+                       With --dispatch, trigger build.yml for changed targets.
+  build --targets id:channel[,id:channel...]
+  build --app ALL|<variant-id> --channel stable|beta|both
+
+All logs go to stderr. Secrets are read from signing/signing.properties and
+are never printed.
+"""
+import argparse
+import fnmatch
+import hashlib
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG_PATH = ROOT / "config" / "apps.json"
+DATA_PATH = ROOT / "docs" / "data.json"
+WORK = ROOT / "work"
+OUT = ROOT / "out"
+UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+GENERIC_PATCH_LINES = [
+    "Playback improvements",
+    "Ad-related cleanups",
+    "Interface tweaks",
+    "Navigation cleanups",
+    "Login and session fixes",
+    "General quality-of-life fixes",
+]
+
+
+def log(*args):
+    print("[madown]", *args, file=sys.stderr, flush=True)
+
+
+def load_config():
+    return json.loads(CONFIG_PATH.read_text())
+
+
+def load_data():
+    if DATA_PATH.exists():
+        return json.loads(DATA_PATH.read_text())
+    return {"generated_at": None, "variants": {}}
+
+
+def save_data(data):
+    data["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DATA_PATH.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def http_get(url, headers=None, timeout=60):
+    h = {"User-Agent": UA, "Accept": "application/json, text/html, */*"}
+    if headers:
+        h.update(headers)
+    last_err = None
+    for attempt in range(3):
+        try:
+            cmd = ["curl", "-fsSL", "--max-time", str(timeout)]
+            for k, v in h.items():
+                cmd += ["-H", f"{k}: {v}"]
+            cmd.append(url)
+            proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 30)
+            if proc.returncode != 0:
+                raise RuntimeError(
+                    f"curl failed rc={proc.returncode}: "
+                    f"{proc.stderr.decode('utf-8', 'replace')[-300:]}")
+            return proc.stdout
+        except Exception as e:  # noqa: BLE001 - transient network errors
+            last_err = e
+            time.sleep(2 * (attempt + 1))
+    raise last_err
+
+
+def http_json(url, headers=None):
+    return json.loads(http_get(url, headers=headers).decode("utf-8", "replace"))
+
+
+def download(url, dest, headers=None):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    h = {"User-Agent": UA}
+    if headers:
+        h.update(headers)
+    cmd = ["curl", "-fsSL", "--retry", "3", "--max-time", "900",
+           "-o", str(dest)]
+    for k, v in h.items():
+        cmd += ["-H", f"{k}: {v}"]
+    cmd.append(url)
+    proc = subprocess.run(cmd, capture_output=True, timeout=960)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"download failed rc={proc.returncode} for {url}: "
+            f"{proc.stderr.decode('utf-8', 'replace')[-300:]}")
+    return dest
+
+
+def version_key(v):
+    parts = re.split(r"[.\-_+ ]", str(v))
+    key = []
+    for p in parts:
+        key.append((0, int(p), "") if p.isdigit() else (1, 0, p))
+    return key
+
+
+# ---------------------------------------------------------------- providers
+
+def github_headers():
+    h = {"Accept": "application/vnd.github+json"}
+    tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if tok:
+        h["Authorization"] = f"Bearer {tok}"
+    return h
+
+
+def pick_asset(assets, glob):
+    for a in assets:
+        if fnmatch.fnmatch(a["name"], glob):
+            return a
+    return None
+
+
+def resolve_github(src, channel):
+    repo = src["repo"]
+    if channel == "stable":
+        rel = http_json(f"https://api.github.com/repos/{repo}/releases/latest",
+                        headers=github_headers())
+    else:
+        rels = http_json(
+            f"https://api.github.com/repos/{repo}/releases?per_page=30",
+            headers=github_headers())
+        rel = next((r for r in rels if not r.get("draft")), None)
+        if rel is None:
+            return None
+    asset = pick_asset(rel.get("assets", []), src["asset_glob"])
+    if not asset:
+        raise RuntimeError(f"no asset matching {src['asset_glob']} in {repo} {rel['tag_name']}")
+    meta_url = None
+    if src.get("metadata_raw_path"):
+        meta_url = (f"https://raw.githubusercontent.com/{repo}/"
+                    f"{rel['tag_name']}/{src['metadata_raw_path']}")
+    return {"version": rel["tag_name"].lstrip("v"), "tag": rel["tag_name"],
+            "bundle_url": asset["browser_download_url"], "metadata_url": meta_url}
+
+
+def resolve_forgejo(src, channel):
+    url = f"{src['host']}/api/v1/repos/{src['repo']}/releases?limit=30"
+    rels = [r for r in http_json(url) if not r.get("draft")]
+    if channel == "stable":
+        rel = next((r for r in rels if "-dev" not in r["tag_name"]), None)
+    else:
+        rel = rels[0] if rels else None
+    if rel is None:
+        return None
+    asset = pick_asset(rel.get("assets", []), src["asset_glob"])
+    if not asset:
+        raise RuntimeError(f"no asset matching {src['asset_glob']} in {src['repo']} {rel['tag_name']}")
+    meta = pick_asset(rel.get("assets", []), src.get("metadata_asset", ""))
+    return {"version": rel["tag_name"].lstrip("v"), "tag": rel["tag_name"],
+            "bundle_url": asset["browser_download_url"],
+            "metadata_url": meta["browser_download_url"] if meta else None}
+
+
+def resolve_index(src, channel):
+    idx = http_json(src["index_url"])
+    rels = idx.get("releases", [])
+    if channel == "stable":
+        rel = next((r for r in rels if not r.get("prerelease")), None)
+    else:
+        rel = rels[0] if rels else None
+    if rel is None:
+        return None
+    return {"version": str(rel["version"]).lstrip("v"), "tag": str(rel["version"]),
+            "bundle_url": rel["download_url"], "metadata_url": src["index_url"],
+            "index_release": rel}
+
+
+def resolve_provider(cfg, provider_id, channel):
+    """Return {version, tag, bundle_url, metadata_url} or None if unavailable.
+    Beta is unavailable when the newest release is the stable one (no
+    prerelease newer than stable), so we never publish duplicate beta APKs."""
+    src = cfg["providers"][provider_id]["source"]
+    fn = {"github": resolve_github, "forgejo": resolve_forgejo,
+          "index": resolve_index}[src["type"]]
+    if channel == "beta":
+        stable = fn(src, "stable")
+        beta = fn(src, "beta")
+        if beta is None or (stable and beta["tag"] == stable["tag"]):
+            return None
+        return beta
+    return fn(src, "stable")
+
+
+# ----------------------------------------------------------------- metadata
+# Normalised patch entry: {name, id, default, hidden, packages: {pkg: [versions]}}
+
+def parse_morphe_metadata(raw):
+    patches = []
+    for p in raw.get("patches", []):
+        pkgs = {}
+        compat = p.get("compatiblePackages")
+        if isinstance(compat, dict):  # older format: {pkg: [versions]}
+            for pkg, versions in compat.items():
+                pkgs[pkg] = list(versions or [])
+        elif isinstance(compat, list):
+            for c in compat:
+                versions = []
+                for t in c.get("targets") or []:
+                    if t.get("version") and not t.get("isExperimental"):
+                        versions.append(t["version"])
+                if not versions:  # fall back to experimental targets
+                    versions = [t["version"] for t in c.get("targets") or []
+                                if t.get("version")]
+                pkgs[c["packageName"]] = versions
+        patches.append({
+            "name": p.get("name"), "id": p.get("name"),
+            "default": bool(p.get("default", p.get("use", True))),
+            "hidden": bool(p.get("hidden", False)), "packages": pkgs})
+    return patches
+
+
+def parse_reseam_metadata(raw, index_release=None):
+    if index_release is not None:
+        entries = index_release.get("patches", [])
+    elif "releases" in raw:
+        entries = raw["releases"][0].get("patches", []) if raw["releases"] else []
+    else:
+        entries = raw.get("patches", [])
+    patches = []
+    for p in entries:
+        pkgs = {}
+        compat = p.get("compatibility") or {}
+        for c in compat.get("packages") or []:
+            pkgs[c["package"]] = list(c.get("versions") or [])
+        patches.append({
+            "name": p.get("name"), "id": p.get("id"),
+            "default": bool(p.get("enabled_by_default", True)),
+            "hidden": bool(p.get("hidden", False)), "packages": pkgs})
+    return patches
+
+
+def fetch_metadata(cfg, provider_id, resolved, bundle_path=None):
+    """Patch list for a provider release. Reseam's official bundle ships no
+    metadata file, so it is read back through the CLI's bundle listing."""
+    kind = cfg["providers"][provider_id]["kind"]
+    if resolved.get("metadata_url"):
+        raw = http_json(resolved["metadata_url"])
+        if kind == "morphe":
+            return parse_morphe_metadata(raw)
+        return parse_reseam_metadata(raw, resolved.get("index_release"))
+    if bundle_path is not None:
+        out = subprocess.run(
+            [str(WORK / "tools" / "reseam"), "bundle", "list", "--json",
+             str(bundle_path)], capture_output=True, text=True, timeout=300)
+        if out.returncode != 0:
+            raise RuntimeError(f"reseam bundle list failed: {out.stderr[-500:]}")
+        return parse_reseam_metadata(json.loads(out.stdout))
+    return []
+
+
+def generic_patch_names(patches, package, enable_patches=()):
+    names = []
+    for p in patches:
+        if p["hidden"] or not p["name"]:
+            continue
+        if package in p["packages"] and (p["default"] or p["name"] in enable_patches):
+            if p["name"] not in names:
+                names.append(p["name"])
+    for name in enable_patches:
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def supported_stock_version(patches, package):
+    versions = set()
+    for p in patches:
+        versions.update(p["packages"].get(package, []))
+    versions = {v for v in versions if v}
+    if not versions:
+        return None
+    return max(versions, key=version_key)
+
+
+# --------------------------------------------------------------- APKMirror
+
+class FlareSolverr:
+    def __init__(self):
+        self.base = os.environ.get("FLARESOLVERR_URL", "http://localhost:8191")
+        self.cookies = {}
+        self.ua = UA
+
+    def get(self, url):
+        body = json.dumps({"cmd": "request.get", "url": url,
+                           "maxTimeout": 120000}).encode()
+        req = urllib.request.Request(
+            self.base + "/v1", data=body,
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            resp = json.loads(r.read())
+        sol = resp.get("solution") or {}
+        if sol.get("status") not in (200, None) and not sol.get("response"):
+            raise RuntimeError(f"FlareSolverr status {sol.get('status')} for {url}")
+        self.ua = sol.get("userAgent") or self.ua
+        for c in sol.get("cookies") or []:
+            self.cookies[c["name"]] = c["value"]
+        return sol.get("response") or ""
+
+    def cookie_header(self):
+        return "; ".join(f"{k}={v}" for k, v in self.cookies.items())
+
+
+def find_links(page_html, base_url):
+    links = []
+    for m in re.finditer(r'href="([^"]+)"', page_html):
+        links.append(urllib.parse.urljoin(base_url, html.unescape(m.group(1))))
+    return links
+
+
+def apkmirror_download(slug, version, dest):
+    """Download the arm64-v8a single APK for slug+version (version may be
+    None for latest). Sequential with backoff; returns (path, version)."""
+    fs = FlareSolverr()
+    app_url = f"https://www.apkmirror.com/apk/{slug}/"
+    last_err = None
+    for attempt, wait in enumerate([0, 20, 60, 120]):
+        if wait:
+            log(f"APKMirror retry in {wait}s ({last_err})")
+            time.sleep(wait)
+        try:
+            return _apkmirror_once(fs, slug, version, dest, app_url)
+        except Exception as e:  # noqa: BLE001 - retried with backoff
+            last_err = e
+    raise RuntimeError(f"APKMirror download failed for {slug} {version}: {last_err}")
+
+
+def _apkmirror_once(fs, slug, version, dest, app_url):
+    page = fs.get(app_url)
+    links = find_links(page, app_url)
+    release_links = [l for l in links if "-release/" in l]
+    if version:
+        # Some bundles declare versions with build suffixes APKMirror does
+        # not use in URLs (e.g. "...-release-arm64-v8a"); try trimmed forms.
+        forms = [version,
+                 re.sub(r"-(release|prod)[\w.\-]*$", "", version),
+                 re.sub(r"[^0-9.].*$", "", version)]
+        wanted = []
+        for form in dict.fromkeys(f for f in forms if f):
+            wanted = [l for l in release_links if form in l]
+            if wanted:
+                break
+        if not wanted:
+            app_name = slug.split("/")[-1]
+            guess = (f"https://www.apkmirror.com/apk/{slug}/"
+                     f"{app_name}-{version}-release/")
+            wanted = [guess]
+        release_url = wanted[0]
+    else:
+        if not release_links:
+            raise RuntimeError(f"no release links on {app_url}")
+        release_url = release_links[0]
+        m = re.search(r"-([\d][\w.]*)-release/", release_url)
+        version = m.group(1) if m else "unknown"
+    log(f"APKMirror release page: {release_url}")
+    page = fs.get(release_url)
+    # Variant rows: prefer arm64-v8a single APK, then universal/noarch APK,
+    # then arm64 bundle only as a last resort is refused (split output).
+    rows = re.findall(r"<tr.*?</tr>", page, re.S | re.I)
+    candidates = []
+    for row in rows:
+        if "downloadButton" not in row and "/download/" not in row:
+            continue
+        text = re.sub(r"<[^>]+>", " ", row)
+        is_bundle = "BUNDLE" in text.upper()
+        is_arm64 = "arm64-v8a" in text
+        hrefs = [h for h in find_links(row, release_url) if "/download/" in h]
+        if hrefs:
+            score = (0 if is_arm64 else 1, 1 if is_bundle else 0)
+            candidates.append((score, hrefs[0], text.strip()[:120]))
+    if not candidates:
+        # Single-variant page: direct download button.
+        hrefs = [h for h in find_links(page, release_url)
+                 if "downloadButton" in h or h.rstrip("/").endswith("/download")]
+        if not hrefs:
+            raise RuntimeError(f"no download variant found on {release_url}")
+        candidates = [((0, 0), hrefs[0], "direct")]
+    candidates.sort(key=lambda c: c[0])
+    if candidates[0][0][1] == 1:
+        raise RuntimeError(
+            f"only BUNDLE variants for {slug} {version}; refusing split input")
+    variant_url = candidates[0][1]
+    log(f"APKMirror variant: {variant_url}")
+    page = fs.get(variant_url)
+    dl = [h for h in find_links(page, variant_url) if "download-link" in h]
+    if not dl:
+        m = re.search(r'id="download-link"[^>]*href="([^"]+)"', page)
+        if m:
+            dl = [urllib.parse.urljoin(variant_url, html.unescape(m.group(1)))]
+    if not dl:
+        raise RuntimeError(f"no download-link on {variant_url}")
+    headers = {"User-Agent": fs.ua, "Referer": variant_url}
+    if fs.cookies:
+        headers["Cookie"] = fs.cookie_header()
+    download(dl[0], dest, headers=headers)
+    if dest.stat().st_size < 100_000 or not zipfile.is_zipfile(dest):
+        raise RuntimeError(f"downloaded file is not a valid APK ({dest.stat().st_size} bytes)")
+    return dest, version
+
+
+# ------------------------------------------------------------------ signing
+
+def load_signing():
+    props = {}
+    path = ROOT / "signing" / "signing.properties"
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            props[k.strip()] = v.strip()
+    props["_keystore_path"] = str(ROOT / "signing" / props["keystore"])
+    return props
+
+
+# ------------------------------------------------------------------ patching
+
+def run_capture(cmd, env_extra=None, timeout=1800):
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    log("run:", " ".join(str(c) for c in cmd))
+    proc = subprocess.run(cmd, capture_output=True, text=True,
+                          timeout=timeout, env=env)
+    output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+    return proc.returncode, output
+
+
+def parse_morphe_output(output):
+    applied, failed = [], []
+    for line in output.splitlines():
+        m = re.search(r"Applied:\s*(.+?)\s*$", line)
+        if m and m.group(1) not in applied:
+            applied.append(m.group(1))
+        m = re.search(r"(?:Failed to apply|Failed):\s*(.+?)(?::\s|$)", line)
+        if m and m.group(1) not in failed:
+            failed.append(m.group(1).strip())
+    return applied, failed
+
+
+def parse_reseam_output(output, patches):
+    """Map patch ids/names mentioned as applied/failed in CLI output to plain
+    names via bundle metadata. Returns (applied_names, failed_names)."""
+    by_id = {p["id"]: p["name"] for p in patches if p["id"]}
+    applied, failed = [], []
+    for line in output.splitlines():
+        low = line.lower()
+        is_fail = any(w in low for w in ("fail", "error", "skipped", "left out"))
+        is_apply = any(w in low for w in ("applied", "applying", "patched", "ok"))
+        if not (is_fail or is_apply):
+            continue
+        for pid, name in by_id.items():
+            if pid in line or (name and name in line):
+                target = failed if is_fail else applied
+                if name and name not in target:
+                    target.append(name)
+    applied = [a for a in applied if a not in failed]
+    return applied, failed
+
+
+def patch_morphe(variant, bundle_path, stock_apk, out_apk, signing):
+    cmd = ["java", "-jar", str(WORK / "tools" / "morphe.jar"), "patch",
+           "-p", str(bundle_path)]
+    for name in variant.get("enable_patches", []):
+        cmd += ["--enable", name]
+    cmd += ["--striplibs=arm64-v8a", "--continue-on-error",
+            "--keystore", signing["_keystore_path"],
+            "--keystore-password", signing["keystore_password"],
+            "--keystore-entry-alias", signing["alias"],
+            "--out", str(out_apk), str(stock_apk)]
+    return run_capture(cmd)
+
+
+def patch_reseam(cfg, variant, bundles, stock_apk, out_apk, signing):
+    """bundles: list of (provider_id, path). Identity-crisis is always added
+    by the caller; failures are surfaced, never silently dropped."""
+    cmd = [str(WORK / "tools" / "reseam"), "patch", str(stock_apk)]
+    for provider_id, path in bundles:
+        cmd += ["--bundle", str(path)]
+        key = cfg["providers"][provider_id].get("trust_key")
+        if key:
+            cmd += ["--trust", key]
+    for name in variant.get("enable_patches", []):
+        cmd += ["--enable", name]
+    for opt in variant.get("reseam_options", []):
+        cmd += ["--option", opt]
+    cmd += ["--abi", "arm64-v8a", "--leave-out-failed",
+            "--keystore", signing["_keystore_path"],
+            "--output", str(out_apk)]
+    return run_capture(cmd, env_extra={
+        "RESEAM_KEYSTORE_PASSWORD": signing["keystore_password"]})
+
+
+# ------------------------------------------------------------------- verify
+
+def verify_apk(apk):
+    abis = set()
+    with zipfile.ZipFile(apk) as z:
+        for name in z.namelist():
+            m = re.match(r"lib/([^/]+)/", name)
+            if m:
+                abis.add(m.group(1))
+    bad = abis - {"arm64-v8a"}
+    if bad:
+        raise RuntimeError(f"non-arm64 native libs present: {sorted(bad)}")
+    package, version_name = None, None
+    aapt2 = os.environ.get("AAPT2")
+    if aapt2 and Path(aapt2).exists():
+        rc, out = run_capture([aapt2, "dump", "badging", str(apk)], timeout=120)
+        m = re.search(r"package: name='([^']+)'.*versionName='([^']*)'", out)
+        if m:
+            package, version_name = m.group(1), m.group(2)
+    if package is None:
+        reseam = WORK / "tools" / "reseam"
+        if reseam.exists():
+            rc, out = run_capture([str(reseam), "info", str(apk)], timeout=120)
+            m = re.search(r"package[:\s]+([\w.]+)", out, re.I)
+            if m:
+                package = m.group(1)
+            m = re.search(r"version[:\s]+([\w.\-]+)", out, re.I)
+            if m:
+                version_name = m.group(1)
+    return {"package": package, "version_name": version_name,
+            "abis": sorted(abis), "size": apk.stat().st_size,
+            "sha256": hashlib.sha256(apk.read_bytes()).hexdigest()}
+
+
+def publish(apk):
+    repo = os.environ.get("GITHUB_REPOSITORY", "hermesahmad12/madownbuilds")
+    rc, _ = run_capture(["gh", "release", "view", "all", "--repo", repo],
+                        timeout=120)
+    if rc != 0:
+        rc, out = run_capture(
+            ["gh", "release", "create", "all", "--repo", repo,
+             "--title", "madownbuilds", "--notes",
+             "Latest pre-patched builds. See the download site for details."],
+            timeout=300)
+        if rc != 0:
+            raise RuntimeError(f"gh release create failed: {out[-500:]}")
+    rc, out = run_capture(
+        ["gh", "release", "upload", "all", str(apk), "--repo", repo,
+         "--clobber"], timeout=900)
+    if rc != 0:
+        raise RuntimeError(f"gh release upload failed: {out[-500:]}")
+    return f"https://github.com/{repo}/releases/download/all/{apk.name}"
+
+
+def output_name(variant, channel):
+    name = variant["output"]
+    if channel == "beta":
+        name = name[:-4] + "-beta.apk"
+    return name
+
+
+# --------------------------------------------------------------------- build
+
+def build_variant(cfg, data, variant, channel, signing, bundle_cache):
+    vid = variant["id"]
+    provider_id = variant["provider"]
+    kind = cfg["providers"][provider_id]["kind"]
+    entry = data["variants"].setdefault(vid, {
+        "app": variant["app"], "provider": cfg["providers"][provider_id]["label"],
+        "channels": {}})
+    entry["app"] = variant["app"]
+    entry["provider"] = cfg["providers"][provider_id]["label"]
+    prev = entry["channels"].get(channel, {})
+
+    def fail(msg):
+        entry["channels"][channel] = {**prev, "status": "failed",
+                                      "error": str(msg)[:500],
+                                      "attempted_at": datetime.now(timezone.utc)
+                                      .strftime("%Y-%m-%dT%H:%M:%SZ")}
+        save_data(data)
+        raise RuntimeError(msg)
+
+    try:
+        cache_key = (provider_id, channel)
+        if cache_key not in bundle_cache:
+            resolved = resolve_provider(cfg, provider_id, channel)
+            if resolved is None:
+                entry["channels"][channel] = {**prev, "status": "unavailable"}
+                save_data(data)
+                log(f"{vid} [{channel}]: no {channel} bundle available, skipping")
+                return "unavailable"
+            bundle_path = WORK / "bundles" / f"{provider_id}-{channel}.bundle"
+            download(resolved["bundle_url"], bundle_path)
+            patches = fetch_metadata(cfg, provider_id, resolved, bundle_path)
+            bundle_cache[cache_key] = (resolved, bundle_path, patches)
+        resolved, bundle_path, patches = bundle_cache[cache_key]
+        log(f"{vid} [{channel}]: bundle {provider_id} {resolved['version']}")
+
+        stock_version = supported_stock_version(patches, variant["package"])
+        stock_apk = WORK / "stock" / f"{vid}-{stock_version or 'latest'}.apk"
+        if not stock_apk.exists():
+            _, stock_version = apkmirror_download(
+                variant["apkmirror_slug"], stock_version, stock_apk)
+        log(f"{vid} [{channel}]: stock {stock_version}")
+
+        out_apk = OUT / output_name(variant, channel)
+        out_apk.parent.mkdir(parents=True, exist_ok=True)
+        if out_apk.exists():
+            out_apk.unlink()
+        generic = generic_patch_names(patches, variant["package"],
+                                      variant.get("enable_patches", ()))
+        if kind == "morphe":
+            rc, output = patch_morphe(variant, bundle_path, stock_apk,
+                                      out_apk, signing)
+            applied, failed = parse_morphe_output(output)
+            patches_mode = "applied" if applied else "generic"
+            if not applied:
+                applied = [n for n in generic if n not in failed]
+        else:
+            bundles = [(provider_id, bundle_path)]
+            for extra in variant.get("extra_bundles", []):
+                ekey = (extra, channel)
+                if ekey not in bundle_cache:
+                    eres = resolve_provider(cfg, extra, channel) or \
+                        resolve_provider(cfg, extra, "stable")
+                    epath = WORK / "bundles" / f"{extra}-{channel}.bundle"
+                    download(eres["bundle_url"], epath)
+                    bundle_cache[ekey] = (eres, epath,
+                                          fetch_metadata(cfg, extra, eres, epath))
+                bundles.append((extra, bundle_cache[ekey][1]))
+            ikey = ("identity-crisis", "stable")
+            if ikey not in bundle_cache:
+                ires = resolve_provider(cfg, "identity-crisis", "stable")
+                ipath = WORK / "bundles" / "identity-crisis.bundle"
+                download(ires["bundle_url"], ipath)
+                bundle_cache[ikey] = (ires, ipath, fetch_metadata(
+                    cfg, "identity-crisis", ires, ipath))
+            bundles.append(("identity-crisis", bundle_cache[ikey][1]))
+            rc, output = patch_reseam(cfg, variant, bundles, stock_apk,
+                                      out_apk, signing)
+            applied, failed = parse_reseam_output(output, patches)
+            patches_mode = "applied" if applied else "generic"
+            if not applied:
+                applied = [n for n in generic if n not in failed]
+        log(f"{vid} [{channel}]: patch rc={rc} applied={len(applied)} "
+            f"failed={len(failed)} mode={patches_mode}")
+        if rc != 0 or not out_apk.exists():
+            tail = "\n".join(output.splitlines()[-25:])
+            fail(f"patcher failed rc={rc}\n{tail}")
+
+        info = verify_apk(out_apk)
+        if variant.get("expected_package") and info["package"] and \
+                info["package"] != variant["expected_package"]:
+            log(f"WARNING {vid}: package {info['package']} != expected "
+                f"{variant['expected_package']}")
+        url = publish(out_apk)
+
+        if variant.get("disguise"):
+            shown_patches = GENERIC_PATCH_LINES[:max(1, min(
+                len(GENERIC_PATCH_LINES), len(applied)))]
+            shown_failed = []
+        else:
+            shown_patches, shown_failed = applied, failed
+        entry["channels"][channel] = {
+            "status": "ok",
+            "bundle_version": resolved["version"],
+            "stock_version": info["version_name"] or stock_version,
+            "package": info["package"] or variant.get("expected_package"),
+            "filename": out_apk.name,
+            "download_url": url,
+            "size": info["size"],
+            "sha256": info["sha256"],
+            "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "patches": shown_patches,
+            "patches_mode": patches_mode,
+            "applied_count": len(applied),
+            "failed_count": len(failed),
+            "failed_patches": shown_failed,
+        }
+        save_data(data)
+        log(f"{vid} [{channel}]: published {out_apk.name}")
+        return "ok"
+    except RuntimeError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        fail(e)
+
+
+def cmd_build(args):
+    cfg = load_config()
+    data = load_data()
+    signing = load_signing()
+    variants = {v["id"]: v for v in cfg["variants"]}
+    targets = []
+    if args.targets:
+        for t in args.targets.split(","):
+            t = t.strip()
+            if t:
+                vid, channel = t.rsplit(":", 1)
+                targets.append((vid, channel))
+    else:
+        channels = ["stable", "beta"] if args.channel == "both" else [args.channel]
+        ids = list(variants) if args.app == "ALL" else [args.app]
+        targets = [(vid, ch) for vid in ids for ch in channels]
+    WORK.mkdir(parents=True, exist_ok=True)
+    bundle_cache = {}
+    failures = []
+    for vid, channel in targets:
+        if vid not in variants:
+            failures.append(f"{vid}:{channel} unknown variant")
+            continue
+        try:
+            build_variant(cfg, data, variants[vid], channel, signing, bundle_cache)
+        except Exception as e:  # noqa: BLE001 - continue other variants
+            log(f"FAILED {vid} [{channel}]: {e}")
+            failures.append(f"{vid}:{channel}")
+    (WORK / "summary.json").write_text(json.dumps(
+        {"targets": [f"{v}:{c}" for v, c in targets], "failures": failures}))
+    if failures:
+        log(f"build finished with failures: {failures}")
+    else:
+        log("build finished: all targets ok")
+    return 0  # workflow fails the job after committing data.json
+
+
+# --------------------------------------------------------------------- check
+
+def cmd_check(args):
+    cfg = load_config()
+    data = load_data()
+    changed = []
+    provider_versions = {}
+    for variant in cfg["variants"]:
+        for channel in ("stable", "beta"):
+            key = (variant["provider"], channel)
+            if key not in provider_versions:
+                try:
+                    resolved = resolve_provider(cfg, variant["provider"], channel)
+                    provider_versions[key] = resolved["version"] if resolved else None
+                except Exception as e:  # noqa: BLE001
+                    log(f"check: cannot resolve {key}: {e}")
+                    provider_versions[key] = "error"
+            latest = provider_versions[key]
+            if latest in (None, "error"):
+                continue
+            recorded = (data["variants"].get(variant["id"], {})
+                        .get("channels", {}).get(channel, {})
+                        .get("bundle_version"))
+            if recorded != latest:
+                changed.append(f"{variant['id']}:{channel}")
+                log(f"changed: {variant['id']} [{channel}] "
+                    f"{recorded} -> {latest}")
+    if not changed:
+        log("check: nothing changed")
+        return 0
+    log(f"check: {len(changed)} changed target(s)")
+    if args.dispatch:
+        repo = os.environ.get("GITHUB_REPOSITORY", "hermesahmad12/madownbuilds")
+        rc, out = run_capture(
+            ["gh", "run", "list", "--repo", repo, "--workflow", "build.yml",
+             "--limit", "10", "--json", "status",
+             "-q", '[.[] | select(.status=="in_progress" or .status=="queued")] | length'],
+            timeout=120)
+        active = int(out.strip() or 0) if rc == 0 else 0
+        if active:
+            log("check: a build is already running/queued; "
+                "next check will re-detect these changes")
+            return 0
+        rc, out = run_capture(
+            ["gh", "workflow", "run", "build.yml", "--repo", repo,
+             "-f", f"targets={','.join(changed)}",
+             "-f", "app=ALL", "-f", "channel=both"], timeout=120)
+        if rc != 0:
+            log(f"check: dispatch failed: {out[-500:]}")
+            return 1
+        log("check: build dispatched")
+    else:
+        print(",".join(changed))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check")
+    c.add_argument("--dispatch", action="store_true")
+    b = sub.add_parser("build")
+    b.add_argument("--targets", default="")
+    b.add_argument("--app", default="ALL")
+    b.add_argument("--channel", default="both",
+                   choices=["stable", "beta", "both"])
+    args = ap.parse_args()
+    if args.cmd == "check":
+        return cmd_check(args)
+    return cmd_build(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

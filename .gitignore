@@ -1,0 +1,5 @@
+signing/
+work/
+out/
+__pycache__/
+*.apk

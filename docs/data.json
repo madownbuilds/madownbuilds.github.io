@@ -1,0 +1,185 @@
+{
+  "generated_at": null,
+  "variants": {
+    "gboard-jasonwu": {
+      "app": "GBoard",
+      "provider": "JasonWu",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "photos-madkarma": {
+      "app": "Google Photos",
+      "provider": "MadKarma",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "instagram-reseam": {
+      "app": "Instagram",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "instagram-piko": {
+      "app": "Instagram",
+      "provider": "Piko",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "pinterest-reseam": {
+      "app": "Pinterest",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "protonvpn-reseam": {
+      "app": "Proton VPN",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "reddit-reseam": {
+      "app": "Reddit",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "reddit-morphe": {
+      "app": "Reddit",
+      "provider": "Morphe",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "twitter-piko": {
+      "app": "Twitter",
+      "provider": "Piko",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "twitter-reseam": {
+      "app": "Twitter",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "youtube-reseam": {
+      "app": "YouTube",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "youtube-morphe": {
+      "app": "YouTube",
+      "provider": "Morphe",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "ytmusic-reseam": {
+      "app": "YouTube Music",
+      "provider": "Reseam",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "ytmusic-morphe": {
+      "app": "YouTube Music",
+      "provider": "Morphe",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    },
+    "sangeet-encore": {
+      "app": "Sangeet",
+      "provider": "Encore",
+      "channels": {
+        "stable": {
+          "status": "pending"
+        },
+        "beta": {
+          "status": "pending"
+        }
+      }
+    }
+  }
+}

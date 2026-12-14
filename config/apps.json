@@ -1,0 +1,276 @@
+{
+  "providers": {
+    "cossale": {
+      "kind": "reseam",
+      "label": "Reseam",
+      "source": {
+        "asset_glob": "*.reseam",
+        "host": "https://git.reseam.app",
+        "metadata_asset": "patches.json",
+        "repo": "reseam-community/cossale-patches",
+        "type": "forgejo"
+      },
+      "trust_key": "62e91c9445278625495305c6958629978c62a62ec02e1a257bfdc979575763ca"
+    },
+    "encore": {
+      "kind": "reseam",
+      "label": "Encore",
+      "source": {
+        "index_url": "https://npub1ty32uercccwqsfqdx3whjxd28gw6gd2wcdq0ag5hvpzac0uxcf2s3qffnq.nsite.lol/patches.json",
+        "type": "index"
+      },
+      "trust_key": "7e41f1ad8ca20534fea234070d28da4396aeae4bfb34aad840f74c24a500da6f"
+    },
+    "identity-crisis": {
+      "auxiliary": true,
+      "kind": "reseam",
+      "label": "Identity Crisis",
+      "source": {
+        "asset_glob": "*.reseam",
+        "host": "https://git.reseam.app",
+        "metadata_asset": "patches.json",
+        "repo": "reseam-community/identity-crisis",
+        "type": "forgejo"
+      },
+      "trust_key": "e9b8f965b871d3507fa9aae71fc0e49e01bdde72dbe0662b1c4f13a1344e5c45"
+    },
+    "jasonwu": {
+      "kind": "morphe",
+      "label": "JasonWu",
+      "source": {
+        "asset_glob": "*.mpp",
+        "metadata_raw_path": "patches-list.json",
+        "repo": "jasonwu1994/Gboard-patches",
+        "type": "github"
+      }
+    },
+    "madkarma": {
+      "kind": "reseam",
+      "label": "MadKarma",
+      "source": {
+        "asset_glob": "*.reseam",
+        "host": "https://git.reseam.app",
+        "metadata_asset": "patches.json",
+        "repo": "reseam-community/madkarma-patches",
+        "type": "forgejo"
+      },
+      "trust_key": "3931c9165ee4266a184ba8c8cdf9e5c4606a4d754fca215045540fb94e4e2929"
+    },
+    "morphe": {
+      "kind": "morphe",
+      "label": "Morphe",
+      "source": {
+        "asset_glob": "*.mpp",
+        "metadata_raw_path": "patches-list.json",
+        "repo": "MorpheApp/morphe-patches",
+        "type": "github"
+      }
+    },
+    "piko": {
+      "kind": "morphe",
+      "label": "Piko",
+      "source": {
+        "asset_glob": "patches-*.mpp",
+        "metadata_raw_path": "patches-list.json",
+        "repo": "crimera/piko",
+        "type": "github"
+      }
+    },
+    "reseam": {
+      "kind": "reseam",
+      "label": "Reseam",
+      "source": {
+        "asset_glob": "*.reseam",
+        "repo": "Reseam/patches",
+        "type": "github"
+      },
+      "trust_key": "556c1b22f4e03398212ba10fe6a31db252df49f599b938d24a9f2b6baec41a1d"
+    }
+  },
+  "variants": [
+    {
+      "apkmirror_slug": "google-inc/gboard",
+      "app": "GBoard",
+      "expected_package": "dev.jason.com.google.android.inputmethod.latin",
+      "id": "gboard-jasonwu",
+      "output": "gboard.apk",
+      "package": "com.google.android.inputmethod.latin",
+      "provider": "jasonwu"
+    },
+    {
+      "apkmirror_slug": "google-inc/photos",
+      "app": "Google Photos",
+      "expected_package": "app.reseam.android.apps.photos",
+      "id": "photos-madkarma",
+      "output": "photos.apk",
+      "package": "com.google.android.apps.photos",
+      "provider": "madkarma"
+    },
+    {
+      "apkmirror_slug": "instagram/instagram",
+      "app": "Instagram",
+      "expected_package": "com.instagram.android.clone",
+      "id": "instagram-reseam",
+      "output": "instagram-reseam.apk",
+      "package": "com.instagram.android",
+      "provider": "reseam",
+      "reseam_options": [
+        "Clone Instagram.packageName=com.instagram.android.clone"
+      ]
+    },
+    {
+      "apkmirror_slug": "instagram/instagram",
+      "app": "Instagram",
+      "enable_patches": [
+        "Clone"
+      ],
+      "expected_package": "com.instagram.android.piko",
+      "id": "instagram-piko",
+      "output": "instagram-piko.apk",
+      "package": "com.instagram.android",
+      "provider": "piko"
+    },
+    {
+      "apkmirror_slug": "pinterest-inc/pinterest",
+      "app": "Pinterest",
+      "enable_patches": [
+        "Change package name"
+      ],
+      "expected_package": "com.pinterest.reseam",
+      "id": "pinterest-reseam",
+      "output": "pinterest.apk",
+      "package": "com.pinterest",
+      "provider": "reseam",
+      "reseam_options": [
+        "Change package name.packageName=com.pinterest.reseam"
+      ]
+    },
+    {
+      "apkmirror_slug": "protonvpn/proton-vpn",
+      "app": "Proton VPN",
+      "enable_patches": [
+        "Change package name"
+      ],
+      "expected_package": "ch.protonvpn.android.reseam",
+      "extra_bundles": [
+        "reseam"
+      ],
+      "id": "protonvpn-reseam",
+      "output": "protonvpn.apk",
+      "package": "ch.protonvpn.android",
+      "provider": "cossale",
+      "reseam_options": [
+        "Change package name.packageName=ch.protonvpn.android.reseam"
+      ]
+    },
+    {
+      "apkmirror_slug": "reddit-inc/reddit",
+      "app": "Reddit",
+      "enable_patches": [
+        "Change package name"
+      ],
+      "expected_package": "com.reddit.frontpage.reseam",
+      "id": "reddit-reseam",
+      "output": "reddit-reseam.apk",
+      "package": "com.reddit.frontpage",
+      "provider": "reseam",
+      "reseam_options": [
+        "Change package name.packageName=com.reddit.frontpage.reseam"
+      ]
+    },
+    {
+      "apkmirror_slug": "reddit-inc/reddit",
+      "app": "Reddit",
+      "expected_package": "com.reddit.frontpage.morphe",
+      "id": "reddit-morphe",
+      "output": "reddit-morphe.apk",
+      "package": "com.reddit.frontpage",
+      "provider": "morphe"
+    },
+    {
+      "apkmirror_slug": "x-corp/twitter",
+      "app": "Twitter",
+      "enable_patches": [
+        "NewX: Clone"
+      ],
+      "expected_package": "com.twitter.android.piko",
+      "id": "twitter-piko",
+      "output": "twitter-piko.apk",
+      "package": "com.twitter.android",
+      "provider": "piko"
+    },
+    {
+      "apkmirror_slug": "x-corp/twitter",
+      "app": "Twitter",
+      "enable_patches": [
+        "Change package name"
+      ],
+      "expected_package": "com.twitter.android.reseam",
+      "id": "twitter-reseam",
+      "output": "twitter-reseam.apk",
+      "package": "com.twitter.android",
+      "provider": "reseam",
+      "reseam_options": [
+        "Change package name.packageName=com.twitter.android.reseam"
+      ]
+    },
+    {
+      "apkmirror_slug": "google-inc/youtube",
+      "app": "YouTube",
+      "enable_patches": [
+        "Change package name"
+      ],
+      "expected_package": "com.google.android.youtube.reseam",
+      "id": "youtube-reseam",
+      "output": "youtube-reseam.apk",
+      "package": "com.google.android.youtube",
+      "provider": "reseam",
+      "reseam_options": [
+        "Change package name.packageName=com.google.android.youtube.reseam"
+      ]
+    },
+    {
+      "apkmirror_slug": "google-inc/youtube",
+      "app": "YouTube",
+      "expected_package": "app.morphe.android.youtube",
+      "id": "youtube-morphe",
+      "output": "youtube-morphe.apk",
+      "package": "com.google.android.youtube",
+      "provider": "morphe"
+    },
+    {
+      "apkmirror_slug": "google-inc/youtube-music",
+      "app": "YouTube Music",
+      "enable_patches": [
+        "Change package name"
+      ],
+      "expected_package": "com.google.android.apps.youtube.music.reseam",
+      "id": "ytmusic-reseam",
+      "output": "ytmusic-reseam.apk",
+      "package": "com.google.android.apps.youtube.music",
+      "provider": "reseam",
+      "reseam_options": [
+        "Change package name.packageName=com.google.android.apps.youtube.music.reseam"
+      ]
+    },
+    {
+      "apkmirror_slug": "google-inc/youtube-music",
+      "app": "YouTube Music",
+      "expected_package": "app.morphe.android.apps.youtube.music",
+      "id": "ytmusic-morphe",
+      "output": "ytmusic-morphe.apk",
+      "package": "com.google.android.apps.youtube.music",
+      "provider": "morphe"
+    },
+    {
+      "apkmirror_slug": "spotify-ab/spotify",
+      "app": "Sangeet",
+      "disguise": true,
+      "expected_package": "com.spotify.music",
+      "id": "sangeet-encore",
+      "output": "sangeet.apk",
+      "package": "com.spotify.music",
+      "provider": "encore"
+    }
+  ]
+}
