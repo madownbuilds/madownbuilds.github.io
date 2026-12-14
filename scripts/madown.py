@@ -502,11 +502,17 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
                 continue
         text = re.sub(r"<[^>]+>", " ", vpage)
         text = re.sub(r"\s+", " ", text)
-        is_bundle = bool(re.search(r"\bBUNDLE\b", text))
+        type_m = re.search(r"\bType:?\s+(BUNDLE|APK)\b", text)
+        is_bundle = (type_m.group(1) == "BUNDLE") if type_m else bool(
+            re.search(r"\.(apkm|xapk|apks)\b", dl, re.I))
         arch_m = re.search(
-            r"Architecture\s+([a-z0-9_\-+ ]{3,40}?)(?:\s{2,}|Min|Version|"
-            r"Uploaded|File size|Downloads|$)", text, re.I)
-        arch = arch_m.group(1).strip().lower() if arch_m else ""
+            r"Architecture:?\s+(arm64-v8a|armeabi-v7a|x86_64|x86|"
+            r"universal|noarch)", text, re.I)
+        arch = arch_m.group(1).lower() if arch_m else ""
+        if not arch_m or not type_m:
+            i = text.lower().find("architecture")
+            log(f"APKMirror specs snippet {vurl}: "
+                f"{text[max(0, i - 80):i + 220] if i >= 0 else text[:220]!r}")
         if "arm64-v8a" in arch or "arm64-v8a" in vurl:
             arch_score = 0
         elif arch in ("universal", "noarch", "") and \
