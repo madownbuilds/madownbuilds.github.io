@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T18:48:52Z",
+  "generated_at": "2026-12-14T18:56:16Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -117,14 +117,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.1",
+          "bundle_version": "1.18.0",
           "stock_version": "453.0.0.57.79",
           "package": "com.instagram.android.clone",
+          "is_clone": true,
           "filename": "instagram-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/instagram-reseam.apk",
-          "size": 161361387,
-          "sha256": "bd088c08aad9c8c12bc4db08725538a5ed9fa8eaa4b00b55074529c8dad732aa",
-          "built_at": "2026-12-14T16:21:11Z",
+          "size": 316897288,
+          "sha256": "cf3f4833ecde9b7618345718705f83ccb8442bfc020a0c447aad6ab1eeb6a7c7",
+          "built_at": "2026-12-14T18:52:19Z",
           "patches": [
             "Fix push registration crash",
             "Fix signature check",
@@ -136,6 +137,7 @@
             "Hide Explore grid",
             "Following-only feed",
             "Hide suggested carousels",
+            "Scroll through liked posts",
             "Disable double tap to like",
             "Follows you indicator",
             "Hide engagement counts",
@@ -160,12 +162,9 @@
             "Download voice messages"
           ],
           "patches_mode": "applied",
-          "applied_count": 32,
-          "failed_count": 1,
-          "failed_patches": [
-            "Scroll through liked posts"
-          ],
-          "is_clone": true
+          "applied_count": 33,
+          "failed_count": 0,
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
@@ -369,14 +368,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.1",
+          "bundle_version": "1.18.0",
           "stock_version": "14.42.0",
           "package": "com.pinterest.reseam",
+          "is_clone": true,
           "filename": "pinterest.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/pinterest.apk",
           "size": 67629149,
-          "sha256": "6d18daa6153e0ff1ad5bce6b35f52f0eb9f8db97e1a7d7196c32bc64a3bcae9e",
-          "built_at": "2026-12-14T16:01:08Z",
+          "sha256": "e358c8a8eba5827c96c102b03965c20c90d97a52b040f09ddbe0b8eaae543136",
+          "built_at": "2026-12-14T18:53:05Z",
           "patches": [
             "Fix push notifications",
             "Reseam settings entry",
@@ -395,8 +395,7 @@
           "patches_mode": "applied",
           "applied_count": 13,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
@@ -445,14 +444,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.1",
+          "bundle_version": "1.18.0",
           "stock_version": "2026.41.0",
           "package": "com.reddit.frontpage.reseam",
+          "is_clone": true,
           "filename": "reddit-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/reddit-reseam.apk",
-          "size": 64995140,
-          "sha256": "d7b779098f38fb0d17f1ce13fad2299824d97be9c16d2ad58f16a98832e755e7",
-          "built_at": "2026-12-14T16:04:38Z",
+          "size": 64995456,
+          "sha256": "40697105ee777a9b7003c9e65a15c6e462ce90fbddce282cd26dc9f06d9c4e13",
+          "built_at": "2026-12-14T18:53:49Z",
           "patches": [
             "Spoof signature",
             "Hide comment ads",
@@ -482,8 +482,7 @@
           "patches_mode": "applied",
           "applied_count": 24,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
@@ -874,14 +873,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.1",
+          "bundle_version": "1.18.0",
           "stock_version": "12.46.1-prod.01",
           "package": "com.twitter.android.reseam",
+          "is_clone": true,
           "filename": "twitter-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/twitter-reseam.apk",
-          "size": 151855057,
-          "sha256": "4b226d21acb4c4d11dbed8348213e868124576b86073f76182eacaac6f44de3a",
-          "built_at": "2026-12-14T16:22:33Z",
+          "size": 151855377,
+          "sha256": "a7449c839484696017ee98f2350254895105948d19bc8cfcd878ce75e4166e8e",
+          "built_at": "2026-12-14T18:54:40Z",
           "patches": [
             "Reseam settings entry",
             "Customize Home tabs",
@@ -937,8 +937,7 @@
           "patches_mode": "applied",
           "applied_count": 50,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
@@ -953,14 +952,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.1",
+          "bundle_version": "1.18.0",
           "stock_version": "21.40.166",
           "package": "com.google.android.youtube.reseam",
+          "is_clone": true,
           "filename": "youtube-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/youtube-reseam.apk",
           "size": 120555009,
-          "sha256": "751f79a2fc990cabd8e4cd65a72ab9c245da195ded39dfd7ad143416427df565",
-          "built_at": "2026-12-14T16:11:42Z",
+          "sha256": "0553e2ca168aa79a8500e03a0d9faa525a5fc51d79a8a3874549cc9e1003d2f9",
+          "built_at": "2026-12-14T18:55:20Z",
           "patches": [
             "More double-tap seek lengths",
             "Block video ads",
@@ -1071,8 +1071,7 @@
           "patches_mode": "applied",
           "applied_count": 105,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
@@ -1409,14 +1408,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.1",
+          "bundle_version": "1.18.0",
           "stock_version": "9.40.51",
           "package": "com.google.android.apps.youtube.music.reseam",
+          "is_clone": true,
           "filename": "ytmusic-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/ytmusic-reseam.apk",
-          "size": 24188972,
-          "sha256": "f0fa5840c4e8d1682d4aafd7853fde76768cb15a10e6e56923d446ec565e9003",
-          "built_at": "2026-12-14T16:23:27Z",
+          "size": 64013284,
+          "sha256": "4244eb8a5cc66860df0db7ea97962b898c6a9842a58c6ea23e1821e5a02fa74d",
+          "built_at": "2026-12-14T18:56:16Z",
           "patches": [
             "Theme",
             "Hide Premium promotions",
@@ -1457,8 +1457,7 @@
           "patches_mode": "applied",
           "applied_count": 35,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
