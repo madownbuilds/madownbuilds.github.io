@@ -96,7 +96,9 @@
       "output": "gboard.apk",
       "package": "com.google.android.inputmethod.latin",
       "provider": "jasonwu",
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "gboard-the-google-keyboard",
+      "uptodown_slug": "gboard"
     },
     {
       "apkmirror_slug": "google-inc/photos",
@@ -106,7 +108,9 @@
       "output": "photos.apk",
       "package": "com.google.android.apps.photos",
       "provider": "madkarma",
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "google-photos",
+      "uptodown_slug": "google-photos"
     },
     {
       "apkmirror_slug": "instagram/instagram",
@@ -119,7 +123,9 @@
       "reseam_options": [
         "Clone Instagram.packageName=com.instagram.android.clone"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "instagram",
+      "uptodown_slug": "instagram"
     },
     {
       "apkmirror_slug": "instagram/instagram",
@@ -136,7 +142,9 @@
         "packageName=com.instagram.android.piko",
         "appName=Piko Instagram"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "instagram",
+      "uptodown_slug": "instagram"
     },
     {
       "apkmirror_slug": "pinterest-inc/pinterest",
@@ -152,7 +160,9 @@
       "reseam_options": [
         "Change package name.packageName=com.pinterest.reseam"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "pinterest",
+      "uptodown_slug": "pinterest"
     },
     {
       "apkmirror_slug": "protonvpn/proton-vpn",
@@ -171,7 +181,9 @@
       "reseam_options": [
         "Change package name.packageName=ch.protonvpn.android.reseam"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "proton-vpn",
+      "uptodown_slug": "proton-vpn"
     },
     {
       "apkmirror_slug": "reddit-inc/reddit",
@@ -187,7 +199,9 @@
       "reseam_options": [
         "Change package name.packageName=com.reddit.frontpage.reseam"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "reddit",
+      "uptodown_slug": "reddit"
     },
     {
       "apkmirror_slug": "reddit-inc/reddit",
@@ -203,7 +217,9 @@
       "morphe_options": [
         "packageName=com.reddit.frontpage.morphe"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "reddit",
+      "uptodown_slug": "reddit"
     },
     {
       "apkmirror_slug": "x-corp/twitter",
@@ -216,7 +232,9 @@
       "output": "twitter-piko.apk",
       "package": "com.twitter.android",
       "provider": "piko",
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "x",
+      "uptodown_slug": "twitter"
     },
     {
       "apkmirror_slug": "x-corp/twitter",
@@ -232,7 +250,9 @@
       "reseam_options": [
         "Change package name.packageName=com.twitter.android.reseam"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "x",
+      "uptodown_slug": "twitter"
     },
     {
       "apkmirror_slug": "google-inc/youtube",
@@ -248,7 +268,9 @@
       "reseam_options": [
         "Change package name.packageName=com.google.android.youtube.reseam"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "youtube",
+      "uptodown_slug": "youtube"
     },
     {
       "apkmirror_slug": "google-inc/youtube",
@@ -258,7 +280,9 @@
       "output": "youtube-morphe.apk",
       "package": "com.google.android.youtube",
       "provider": "morphe",
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "youtube",
+      "uptodown_slug": "youtube"
     },
     {
       "apkmirror_slug": "google-inc/youtube-music",
@@ -274,7 +298,9 @@
       "reseam_options": [
         "Change package name.packageName=com.google.android.apps.youtube.music.reseam"
       ],
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "youtube-music",
+      "uptodown_slug": "youtube-music"
     },
     {
       "apkmirror_slug": "google-inc/youtube-music",
@@ -284,7 +310,9 @@
       "output": "ytmusic-morphe.apk",
       "package": "com.google.android.apps.youtube.music",
       "provider": "morphe",
-      "require_clone": true
+      "require_clone": true,
+      "apkpure_slug": "youtube-music",
+      "uptodown_slug": "youtube-music"
     }
   ]
 }

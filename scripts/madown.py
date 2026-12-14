@@ -601,6 +601,123 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
     raise RuntimeError(f"no usable arm64 variant for {slug} {version}: {last_error}")
 
 
+# ------------------------------------------------------- fallback sources
+# Trusted genuine sources only, in priority order. APKMirror stays
+# primary so updates stay uniform; APKPure and Uptodown run ONLY when
+# APKMirror fails. The requested version is pinned to the bundle's
+# supported version on every source, and every file must prove arm64
+# native code before patching.
+
+def _has_arm64_code(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+    except zipfile.BadZipFile:
+        return False
+    if any("arm64" in n for n in names):
+        return True
+    if "base.apk" in names:
+        import io
+        with zipfile.ZipFile(path) as z:
+            base = z.read("base.apk")
+        with zipfile.ZipFile(io.BytesIO(base)) as bz:
+            libs = [n for n in bz.namelist() if n.startswith("lib/")]
+        return any("arm64" in n for n in libs)
+    libs = [n for n in names if n.startswith("lib/")]
+    return not libs or any("arm64" in n for n in libs)
+
+
+def _download_verified(url, dest, headers=None):
+    download(url, dest, headers=headers)
+    if dest.stat().st_size < 100_000 or not zipfile.is_zipfile(dest):
+        raise RuntimeError("downloaded file is not a valid APK")
+    if not _has_arm64_code(dest):
+        raise RuntimeError("downloaded file has no arm64 native code")
+    return dest
+
+
+def apkpure_download(variant, version, dest):
+    slug = variant.get("apkpure_slug")
+    package = variant["package"]
+    if not slug:
+        raise RuntimeError("no apkpure_slug configured")
+    fs = FlareSolverr()
+    try:
+        versions_url = f"https://apkpure.com/{slug}/{package}/versions"
+        page = fs.get(versions_url)
+        links = find_links(page, versions_url)
+        wanted = None
+        for link in links:
+            if version and version in link and "download" in link:
+                wanted = link
+                break
+        if not wanted:
+            raise RuntimeError(f"APKPure has no download for {version}")
+        dl_page = fs.get(wanted)
+        m = re.search(r'href="(https://[^"]+\.(?:apk|xapk|apkm)[^"]*)"',
+                      dl_page)
+        if not m:
+            raise RuntimeError("no APKPure file link found")
+        headers = {"User-Agent": fs.ua, "Referer": wanted}
+        if fs.cookies:
+            headers["Cookie"] = fs.cookie_header()
+        _download_verified(html.unescape(m.group(1)), dest, headers)
+        return dest, version
+    finally:
+        fs.close()
+
+
+def uptodown_download(variant, version, dest):
+    slug = variant.get("uptodown_slug")
+    if not slug:
+        raise RuntimeError("no uptodown_slug configured")
+    fs = FlareSolverr()
+    try:
+        base = f"https://{slug}.en.uptodown.com/android"
+        page = fs.get(base + "/versions")
+        links = find_links(page, base + "/versions")
+        wanted = None
+        for link in links:
+            if version and version.replace(".", "-") in link:
+                wanted = link
+                break
+        if not wanted:
+            raise RuntimeError(f"Uptodown has no download for {version}")
+        dl_page = fs.get(wanted)
+        m = re.search(r'href="(https://[^"]+\.(?:apk|xapk)[^"]*)"', dl_page)
+        if not m:
+            raise RuntimeError("no Uptodown file link found")
+        headers = {"User-Agent": fs.ua, "Referer": wanted}
+        if fs.cookies:
+            headers["Cookie"] = fs.cookie_header()
+        _download_verified(html.unescape(m.group(1)), dest, headers)
+        return dest, version
+    finally:
+        fs.close()
+
+
+def download_stock(variant, version, dest):
+    forced = os.environ.get("MADOWN_FORCE_SOURCE", "").lower()
+    sources = [
+        ("apkmirror", lambda: apkmirror_download(
+            variant["apkmirror_slug"], version, dest)),
+        ("apkpure", lambda: apkpure_download(variant, version, dest)),
+        ("uptodown", lambda: uptodown_download(variant, version, dest)),
+    ]
+    if forced:
+        sources = [x for x in sources if x[0] == forced] or sources
+    last_err = None
+    for name, fn in sources:
+        try:
+            result = fn()
+            log(f"stock source: {name}")
+            return result
+        except Exception as e:  # noqa: BLE001 - try next trusted source
+            log(f"stock source {name} failed: {e}")
+            last_err = e
+    raise RuntimeError(f"all stock sources failed: {last_err}")
+
+
 # ------------------------------------------------------------------ signing
 
 def load_signing():
@@ -890,8 +1007,8 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
         stock_version = supported_stock_version(patches, variant["package"])
         stock_apk = WORK / "stock" / f"{vid}-{stock_version or 'latest'}.apk"
         if not stock_apk.exists():
-            _, stock_version = apkmirror_download(
-                variant["apkmirror_slug"], stock_version, stock_apk)
+            _, stock_version = download_stock(
+                variant, stock_version, stock_apk)
         log(f"{vid} [{channel}]: stock {stock_version}")
         stock_apk = prepare_stock(stock_apk)
 
