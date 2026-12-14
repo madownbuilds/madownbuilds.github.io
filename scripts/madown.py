@@ -465,9 +465,14 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
                 if m:
                     hrefs.append(urllib.parse.urljoin(
                         release_url, html.unescape(m.group(1))))
+            # Variant anchors point at ...-android-apk-download/ pages;
+            # the page also has downloadButton anchors to "#downloads".
+            hrefs = [h.split("#")[0] for h in hrefs
+                     if "-download" in h.split("#")[0]]
             if not hrefs:
-                hrefs = [h for h in find_links(row, release_url)
-                         if h.rstrip("/").endswith("-download")]
+                hrefs = [h.split("#")[0]
+                         for h in find_links(row, release_url)
+                         if h.split("#")[0].rstrip("/").endswith("-download")]
             if hrefs:
                 text = re.sub(r"<[^>]+>", " ", row)
                 score = (0 if "arm64-v8a" in text else 1,
@@ -482,15 +487,26 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
             r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>', page, re.I)
         for a in anchors:
             m = re.search(r'href="([^"]+)"', a)
-            if m:
+            if m and "-download" in m.group(1).split("#")[0]:
                 candidates.append(((0, 0), urllib.parse.urljoin(
-                    release_url, html.unescape(m.group(1))), "direct"))
+                    release_url,
+                    html.unescape(m.group(1)).split("#")[0]), "direct"))
     if not candidates:
         title = re.search(r"<title>([^<]*)</title>", page, re.I)
+        btn_hrefs = []
+        for a in re.findall(r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>',
+                            page, re.I):
+            m = re.search(r'href="([^"]+)"', a)
+            if m:
+                btn_hrefs.append(m.group(1))
+        dl_hrefs = [h for h in find_links(page, release_url)
+                    if "-download" in h][:5]
         raise RuntimeError(
             f"no download variant found on {release_url} "
             f"(page {len(page)} bytes, title "
-            f"{title.group(1).strip()[:80] if title else '?'!r})")
+            f"{title.group(1).strip()[:80] if title else '?'!r}, "
+            f"downloadButton hrefs {btn_hrefs[:5]}, "
+            f"-download hrefs {dl_hrefs})")
     candidates.sort(key=lambda c: c[0])
     if candidates[0][0][1] == 1:
         raise RuntimeError(
