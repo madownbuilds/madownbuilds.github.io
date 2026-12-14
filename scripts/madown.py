@@ -451,84 +451,74 @@ def _apkmirror_once(fs, slug, version, dest, app_url):
         raise RuntimeError(
             f"no APKMirror release page for {slug} {version} "
             f"(tried {len(release_candidates)} forms)")
-    # Variant rows: download anchors carry class downloadButton and hrefs
-    # like ...-android-apk-download/. Prefer arm64-v8a single APK, then
-    # universal/noarch APK; bundle-only is refused (split output).
-    def row_candidates(html_text):
-        out = []
-        for row in re.findall(r"<tr.*?</tr>", html_text, re.S | re.I):
-            anchors = re.findall(
-                r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>', row, re.I)
-            hrefs = []
+    # Variants are linked as ...-android-apk-download/ pages (not table
+    # rows anymore). Inspect each variant page's specs + download-link and
+    # pick arm64-v8a single APK first, then universal/noarch APK. Bundle
+    # (split) input is refused: Reseam would output .apks splits.
+    def download_link(html_text, base):
+        anchors = re.findall(r"<a[^>]+>", html_text, re.I)
+        for pred in (lambda a: 'id="download-link"' in a,
+                     lambda a: "download-link" in a):
             for a in anchors:
-                m = re.search(r'href="([^"]+)"', a)
-                if m:
-                    hrefs.append(urllib.parse.urljoin(
-                        release_url, html.unescape(m.group(1))))
-            # Variant anchors point at ...-android-apk-download/ pages;
-            # the page also has downloadButton anchors to "#downloads".
-            hrefs = [h.split("#")[0] for h in hrefs
-                     if "-download" in h.split("#")[0]]
-            if not hrefs:
-                hrefs = [h.split("#")[0]
-                         for h in find_links(row, release_url)
-                         if h.split("#")[0].rstrip("/").endswith("-download")]
-            if hrefs:
-                text = re.sub(r"<[^>]+>", " ", row)
-                score = (0 if "arm64-v8a" in text else 1,
-                         1 if "BUNDLE" in text.upper() else 0)
-                out.append((score, hrefs[0], text.strip()[:120]))
-        return out
+                if pred(a):
+                    m = re.search(r'href="([^"]+)"', a)
+                    if m:
+                        return urllib.parse.urljoin(
+                            base, html.unescape(m.group(1)))
+        return None
 
-    candidates = row_candidates(page)
-    if not candidates:
-        # Single-variant page: direct download button(s).
-        anchors = re.findall(
-            r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>', page, re.I)
-        for a in anchors:
-            m = re.search(r'href="([^"]+)"', a)
-            if m and "-download" in m.group(1).split("#")[0]:
-                candidates.append(((0, 0), urllib.parse.urljoin(
-                    release_url,
-                    html.unescape(m.group(1)).split("#")[0]), "direct"))
-    if not candidates:
+    variant_urls = []
+    for h in find_links(page, release_url):
+        h = h.split("#")[0]
+        if h.rstrip("/").endswith("-android-apk-download") \
+                and h not in variant_urls:
+            variant_urls.append(h)
+    scored = []  # (score, variant_url, download_url, note)
+    direct = download_link(page, release_url)
+    if direct and not variant_urls:
+        scored.append(((0, 0), release_url, direct, "direct"))
+    for vurl in variant_urls[:8]:
+        vpage = fs.get(vurl)
+        dl = download_link(vpage, vurl)
+        if not dl:
+            log(f"APKMirror variant has no download-link: {vurl}")
+            continue
+        text = re.sub(r"<[^>]+>", " ", vpage)
+        text = re.sub(r"\s+", " ", text)
+        is_bundle = bool(re.search(r"\bBUNDLE\b", text))
+        arch_m = re.search(
+            r"Architecture\s+([a-z0-9_\-+ ]{3,40}?)(?:\s{2,}|Min|Version|"
+            r"Uploaded|File size|Downloads|$)", text, re.I)
+        arch = arch_m.group(1).strip().lower() if arch_m else ""
+        if "arm64-v8a" in arch or "arm64-v8a" in vurl:
+            arch_score = 0
+        elif arch in ("universal", "noarch", "") and \
+                not re.search(r"armeabi|x86", vurl):
+            arch_score = 1
+        else:
+            arch_score = 2
+        scored.append(((arch_score, 1 if is_bundle else 0), vurl, dl,
+                       f"arch={arch or '?'} bundle={is_bundle}"))
+        log(f"APKMirror variant candidate: {vurl} "
+            f"arch={arch or '?'} bundle={is_bundle}")
+    if not scored:
         title = re.search(r"<title>([^<]*)</title>", page, re.I)
-        btn_hrefs = []
-        for a in re.findall(r'<a[^>]+class="[^"]*downloadButton[^"]*"[^>]*>',
-                            page, re.I):
-            m = re.search(r'href="([^"]+)"', a)
-            if m:
-                btn_hrefs.append(m.group(1))
-        dl_hrefs = [h for h in find_links(page, release_url)
-                    if "-download" in h][:5]
         raise RuntimeError(
             f"no download variant found on {release_url} "
             f"(page {len(page)} bytes, title "
             f"{title.group(1).strip()[:80] if title else '?'!r}, "
-            f"downloadButton hrefs {btn_hrefs[:5]}, "
-            f"-download hrefs {dl_hrefs})")
-    candidates.sort(key=lambda c: c[0])
-    if candidates[0][0][1] == 1:
+            f"variant urls {variant_urls[:5]})")
+    scored.sort(key=lambda c: c[0])
+    if scored[0][0][1] == 1:
         raise RuntimeError(
             f"only BUNDLE variants for {slug} {version}; refusing split input")
-    variant_url = candidates[0][1]
-    log(f"APKMirror variant: {variant_url}")
-    page = fs.get(variant_url)
-    dl = []
-    anchors = re.findall(r"<a[^>]+>", page, re.I)
-    for pred in (lambda a: 'id="download-link"' in a,
-                 lambda a: "download-link" in a):
-        for a in anchors:
-            if pred(a):
-                m = re.search(r'href="([^"]+)"', a)
-                if m:
-                    dl = [urllib.parse.urljoin(
-                        variant_url, html.unescape(m.group(1)))]
-                    break
-        if dl:
-            break
-    if not dl:
-        raise RuntimeError(f"no download-link on {variant_url}")
+    if scored[0][0][0] == 2:
+        raise RuntimeError(
+            f"no arm64/universal variant for {slug} {version}: "
+            f"{[(c[1], c[3]) for c in scored]}")
+    variant_url, dl_url = scored[0][1], scored[0][2]
+    log(f"APKMirror variant: {variant_url} ({scored[0][3]})")
+    dl = [dl_url]
     headers = {"User-Agent": fs.ua, "Referer": variant_url}
     if fs.cookies:
         headers["Cookie"] = fs.cookie_header()
