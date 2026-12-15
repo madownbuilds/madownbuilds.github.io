@@ -673,59 +673,79 @@ def _file_link(page_html, patterns):
 
 
 def apkpure_download(variant, version, dest):
-    slug = variant.get("apkpure_slug")
     package = variant["package"]
-    if not slug:
-        raise RuntimeError("no apkpure_slug configured")
-    fs = FlareSolverr()
-    try:
-        versions_url = f"https://apkpure.com/{slug}/{package}/versions"
-        page = fs.get(versions_url)
-        # Download pages are /<slug>/<package>/download/<version>.
-        dl_links = [u for u, _ in _anchors(page, versions_url)
-                    if f"/{package}/download/" in u]
-        wanted = None
-        if version:
-            wanted = next((u for u in dl_links
-                           if u.rstrip("/").endswith("/" + version)), None)
-            if not wanted:
-                wanted = (f"https://apkpure.com/{slug}/{package}"
-                          f"/download/{version}")
-        elif dl_links:
-            wanted = dl_links[0]  # newest first; version unpinned
-        if not wanted:
-            raise RuntimeError(f"APKPure has no download for {version}")
-        log(f"APKPure download page: {wanted}")
-        dl_page = fs.get(wanted, wait=6)
-        # The file itself is served from d.apkpure.com/b/APK|XAPK/<pkg>
-        # (no file extension), linked from the download button.
-        file_url = _file_link(dl_page, [
-            r'href="(https://d\.apkpure\.com/b/[^"]+)"',
-            r'id="download_link"[^>]*href="([^"]+)"',
-            r'href="([^"]+)"[^>]*id="download_link"',
-            r'href="(https://[^"]+\.(?:apk|xapk|apkm)(?:\?[^"]*)?)"',
-        ])
-        headers = {"User-Agent": fs.ua, "Referer": wanted}
-        if fs.cookies:
-            headers["Cookie"] = fs.cookie_header()
-        if file_url:
-            _download_verified(file_url, dest, headers)
-            return dest, version
-        # Download page builds its link in JS; the file endpoint itself
-        # is predictable: d.apkpure.com/b/APK|XAPK/<package>?version=<v>
-        last_err = None
-        for kind in ("XAPK", "APK"):
-            direct = (f"https://d.apkpure.com/b/{kind}/{package}"
-                      f"?version={version}")
-            try:
-                log(f"APKPure direct file: {direct}")
-                _download_verified(direct, dest, headers)
-                return dest, version
-            except Exception as e:  # noqa: BLE001 - try other kind
-                last_err = e
-        raise RuntimeError(f"APKPure direct download failed: {last_err}")
-    finally:
-        fs.close()
+    api = ("https://tapi.pureapk.com/v3/get_app_his_version"
+           f"?package_name={package}&hl=en")
+    req = urllib.request.Request(api, headers={
+        "User-Agent": UA,
+        "Ual-Access-Businessid": "projecta",
+        "Ual-Access-ProjectA": '{"device_info":{"os_ver":"34"}}',
+    })
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = json.loads(r.read())
+    entries = data.get("version_list") or []
+    if version:
+        entries = [e for e in entries
+                   if e.get("version_name") == version]
+    if not entries:
+        raise RuntimeError(f"APKPure has no download for {version}")
+    # Prefer an arm64 variant when the listing names architectures.
+    def arch_rank(e):
+        blob = json.dumps(e).lower()
+        return 0 if "arm64" in blob else 1
+    entries.sort(key=arch_rank)
+    last_err = None
+    for e in entries[:4]:
+        asset = e.get("asset") or {}
+        url = asset.get("url")
+        if not url:
+            continue
+        try:
+            log(f"APKPure asset: {asset.get('type')} "
+                f"version_code={e.get('version_code')}")
+            _download_verified(url, dest, {"User-Agent": UA})
+            return dest, version or e.get("version_name")
+        except Exception as ex:  # noqa: BLE001 - next variant
+            log(f"APKPure variant failed: {ex}")
+            last_err = ex
+    raise RuntimeError(f"APKPure download failed: {last_err}")
+
+
+
+def _uptodown_eapi_url(app_id, file_id):
+    """Resolve an Uptodown file id to its dw.uptodown.com URL via the
+    public eAPI with anonymous HMAC auth (same flow as their app)."""
+    import hashlib, hmac, secrets, time
+    import urllib.parse
+    ua = ("Dalvik/2.1.0 (Linux; U; Android 16; Pixel 8 Pro "
+          "Build/BP4A.260205.001)")
+    identifier = secrets.token_hex(8)
+    ts = str(int(time.time()))
+    sig = hmac.new(b"MDGMXUMdvHJBG/vjdFgmqX6LUdy7ecfwvYNd0gyfOCs=",
+                   ts.encode(), hashlib.sha256).hexdigest()
+    body = urllib.parse.urlencode({
+        "identifier": identifier, "id_plataforma": "13", "lang": "en",
+        "unixtime": ts, "hmac": sig}).encode()
+    req = urllib.request.Request(
+        "https://www.uptodown.app/eapi/auth/token"
+        f"?identifier={identifier}", data=body, headers={
+            "User-Agent": ua, "Identificador": "Uptodown_Android",
+            "Identificador-Version": "739",
+            "Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        token = json.loads(r.read())["token"]
+    req = urllib.request.Request(
+        f"https://www.uptodown.app/eapi/apps/{app_id}"
+        f"/file/{file_id}/downloadUrl", headers={
+            "User-Agent": ua, "Identificador": "Uptodown_Android",
+            "Identificador-Version": "739",
+            "Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = json.loads(r.read())
+    url = (data.get("data") or {}).get("downloadURL")
+    if not url:
+        raise RuntimeError("Uptodown eAPI returned no downloadURL")
+    return url
 
 
 def uptodown_download(variant, version, dest):
@@ -771,15 +791,20 @@ def uptodown_download(variant, version, dest):
             try:
                 log(f"Uptodown download page: {wanted} ({text[:80]})")
                 dl_page = fs.get(wanted)
-                # The file is served from dw.uptodown.com/dwn/<token>
-                # (no file extension), in the download button's
-                # data-url or a plain href.
                 file_url = _file_link(dl_page, [
                     r'(https://dw\.uptodown\.com/dwn/[^"\'\s]+)',
                     r'href="(https://[^"]+\.(?:apk|xapk)(?:\?[^"]*)?)"',
                 ])
                 if not file_url:
-                    raise RuntimeError("no Uptodown file link found")
+                    # Button carries data-app-id/data-file-id; the file
+                    # URL comes from Uptodown's eAPI (anonymous auth).
+                    m = re.search(
+                        r'id="detail-download-button"[^>]*'
+                        r'data-app-id="(\d+)" data-file-id="(\d+)"',
+                        dl_page)
+                    if not m:
+                        raise RuntimeError("no Uptodown file link found")
+                    file_url = _uptodown_eapi_url(m.group(1), m.group(2))
                 headers = {"User-Agent": fs.ua, "Referer": wanted}
                 if fs.cookies:
                     headers["Cookie"] = fs.cookie_header()
