@@ -703,16 +703,25 @@ def apkpure_download(variant, version, dest):
             r'href="([^"]+)"[^>]*id="download_link"',
             r'href="(https://[^"]+\.(?:apk|xapk|apkm)(?:\?[^"]*)?)"',
         ])
-        if not file_url:
-            cands = [u for u, _ in _anchors(dl_page, wanted)
-                     if "download" in u][:8]
-            raise RuntimeError(
-                f"no APKPure file link found (candidates {cands})")
         headers = {"User-Agent": fs.ua, "Referer": wanted}
         if fs.cookies:
             headers["Cookie"] = fs.cookie_header()
-        _download_verified(file_url, dest, headers)
-        return dest, version
+        if file_url:
+            _download_verified(file_url, dest, headers)
+            return dest, version
+        # Download page builds its link in JS; the file endpoint itself
+        # is predictable: d.apkpure.com/b/APK|XAPK/<package>?version=<v>
+        last_err = None
+        for kind in ("XAPK", "APK"):
+            direct = (f"https://d.apkpure.com/b/{kind}/{package}"
+                      f"?version={version}")
+            try:
+                log(f"APKPure direct file: {direct}")
+                _download_verified(direct, dest, headers)
+                return dest, version
+            except Exception as e:  # noqa: BLE001 - try other kind
+                last_err = e
+        raise RuntimeError(f"APKPure direct download failed: {last_err}")
     finally:
         fs.close()
 
