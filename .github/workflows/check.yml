@@ -1,8 +1,18 @@
 name: Check for new patches
 
 on:
+  # GitHub's scheduler drops frequent crons on new/low-activity repos
+  # (0 schedule runs in the first day at */30 and at 7,37). Proven
+  # pattern from nullcpy/rvb: a few daily crons at odd minutes.
+  # The 30-minute cadence is provided by an external trigger; this
+  # schedule is the independent backup.
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "11 0 * * *"
+    - cron: "46 4 * * *"
+    - cron: "08 8 * * *"
+    - cron: "52 12 * * *"
+    - cron: "29 16 * * *"
+    - cron: "03 20 * * *"
   workflow_dispatch:
 
 permissions:
