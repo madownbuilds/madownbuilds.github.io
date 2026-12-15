@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T18:56:16Z",
+  "generated_at": "2026-12-15T11:03:56Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -82,14 +82,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.17.0",
+          "bundle_version": "1.19.0",
           "stock_version": "8.4.0.1038368332",
           "package": "app.reseam.android.apps.photos",
+          "is_clone": true,
           "filename": "photos.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/photos.apk",
-          "size": 71502198,
-          "sha256": "6dde04fbd55c0ccd1c8b578cefb90b40ab4501581cdfd9f69cde88dc4ebf6d82",
-          "built_at": "2026-12-14T15:56:41Z",
+          "size": 71508314,
+          "sha256": "2a8038f2da9b94960d0d8634f56d24e15da25a3dbdbec5521302c777ff57351d",
+          "built_at": "2026-12-15T11:00:21Z",
           "patches": [
             "GmsCore support",
             "Disable telemetry",
@@ -101,8 +102,7 @@
           "patches_mode": "applied",
           "applied_count": 6,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         },
         "beta": {
           "status": "unavailable"
@@ -608,19 +608,20 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.6.1-dev.1",
+          "bundle_version": "2.7.0-dev.1",
           "stock_version": "2026.40.0",
           "package": "com.reddit.frontpage.morphe",
           "is_clone": true,
           "filename": "reddit-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/reddit-morphe-beta.apk",
-          "size": 73227732,
-          "sha256": "64dabe5aba6ec02f7d6673327ba1dcb2933c761688d889c9ad9eac5335d5805d",
-          "built_at": "2026-12-14T16:54:08Z",
+          "size": 73293268,
+          "sha256": "273662c10acd60eead5ec96dd238c4250afe3c893ffc1d62bcaff1bc2d8d02b8",
+          "built_at": "2026-12-15T11:01:24Z",
           "patches": [
             "Always show Hide",
             "App icon",
             "AutoModerator comments",
+            "Chat bubbles",
             "Collapse all comments",
             "Collapsed page headers",
             "Colorize comment indent lines",
@@ -638,6 +639,7 @@
             "Disable post detail swipe",
             "Disable refresh on back to exit",
             "Disable screenshot popup",
+            "Disable swipe to delete notifications",
             "Disable trackers",
             "Double-tap to upvote",
             "Downloads",
@@ -713,7 +715,7 @@
             "Clone app"
           ],
           "patches_mode": "applied",
-          "applied_count": 93,
+          "applied_count": 95,
           "failed_count": 0,
           "failed_patches": []
         }
@@ -1243,14 +1245,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.6.1-dev.1",
+          "bundle_version": "2.7.0-dev.1",
           "stock_version": "21.35.448",
           "package": "app.morphe.android.youtube",
+          "is_clone": true,
           "filename": "youtube-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/youtube-morphe-beta.apk",
-          "size": 137733096,
-          "sha256": "574f5bbbbbf39fb6dc98985ad3d1b1a3ad3c31bf9e09c074983d8ab4c795ee0a",
-          "built_at": "2026-12-14T16:13:17Z",
+          "size": 137790175,
+          "sha256": "15b28770fe7937517dafcf486a8cbcde8a091a71dbea5253caa943d9cef45b7e",
+          "built_at": "2026-12-15T11:02:21Z",
           "patches": [
             "AI channel filter",
             "Add to queue",
@@ -1395,8 +1398,7 @@
           "patches_mode": "applied",
           "applied_count": 139,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         }
       },
       "original_package": "com.google.android.youtube",
@@ -1558,20 +1560,23 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.6.1-dev.1",
+          "bundle_version": "2.7.0-dev.1",
           "stock_version": "9.35.54",
           "package": "app.morphe.android.apps.youtube.music",
+          "is_clone": true,
           "filename": "ytmusic-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/ytmusic-morphe-beta.apk",
-          "size": 35184773,
-          "sha256": "d7719a8464f83b2f14fcc9fe517e0d37ae7898f03c55c0847d1d71b3f389dc2c",
-          "built_at": "2026-12-14T16:15:20Z",
+          "size": 74076934,
+          "sha256": "34f8847ee597ad209a7c8bdf5e2d4d693dad515ed5bb35262d2935350e1a3917",
+          "built_at": "2026-12-15T11:03:16Z",
           "patches": [
             "A-B loop",
             "Android Auto",
             "Android Auto third-party apps",
             "Animated artwork",
             "App refresh rate",
+            "Apple Music player",
+            "Ask Music",
             "Casting",
             "Change header",
             "Change miniplayer color",
@@ -1611,6 +1616,7 @@
             "Pause when muted",
             "Play album songs",
             "Playback speed",
+            "Player view count",
             "Playlist tags",
             "Playlist track tap action",
             "PoToken provider",
@@ -1637,10 +1643,9 @@
             "Third-party lyrics"
           ],
           "patches_mode": "applied",
-          "applied_count": 68,
+          "applied_count": 71,
           "failed_count": 0,
-          "failed_patches": [],
-          "is_clone": true
+          "failed_patches": []
         }
       },
       "original_package": "com.google.android.apps.youtube.music",
@@ -1652,15 +1657,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.0.0",
+          "bundle_version": "1.1.0",
           "stock_version": "9.2.4.2659",
           "package": null,
           "is_clone": false,
           "filename": "sangeet.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/sangeet.apk",
-          "size": 86191052,
-          "sha256": "716ca0deef993f790871ad15c3d8cc6c5f3b9294ef5e32d802dad88a81aa5508",
-          "built_at": "2026-12-14T18:46:49Z",
+          "size": 86358046,
+          "sha256": "916e239ea9196f275e09a49c452abfaed60bc4aaf940ac3f38afbd8e6a761c08",
+          "built_at": "2026-12-15T11:03:56Z",
           "patches": [
             "Playback improvements",
             "Ad-related cleanups",
@@ -1670,7 +1675,7 @@
             "General quality-of-life fixes"
           ],
           "patches_mode": "applied",
-          "applied_count": 14,
+          "applied_count": 15,
           "failed_count": 0,
           "failed_patches": []
         },
