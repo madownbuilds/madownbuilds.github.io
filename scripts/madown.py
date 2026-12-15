@@ -352,8 +352,10 @@ class FlareSolverr:
                 pass
             self.session = None
 
-    def get(self, url):
+    def get(self, url, wait=0):
         payload = {"cmd": "request.get", "url": url, "maxTimeout": 120000}
+        if wait:
+            payload["waitInSeconds"] = wait
         if self.session:
             payload["session"] = self.session
         resp = self._call(payload)
@@ -694,7 +696,7 @@ def apkpure_download(variant, version, dest):
         if not wanted:
             raise RuntimeError(f"APKPure has no download for {version}")
         log(f"APKPure download page: {wanted}")
-        dl_page = fs.get(wanted)
+        dl_page = fs.get(wanted, wait=6)
         # The file itself is served from d.apkpure.com/b/APK|XAPK/<pkg>
         # (no file extension), linked from the download button.
         file_url = _file_link(dl_page, [
@@ -741,6 +743,16 @@ def uptodown_download(variant, version, dest):
         # an xapk/arm64-looking one, the arm64 gate has the final say.
         entries = [(u, t) for u, t in _anchors(page, versions_url)
                    if "/android/download/" in u]
+        # Current layout: version rows are divs, not anchors -
+        # <div data-url=".../android" data-version-id="123"
+        #      data-extra-url="download"> <span class="type xapk">
+        #      <span class="version">5.20.98.0</span>
+        for m in re.finditer(
+                r'data-url="([^"]+)"\s+data-version-id="(\d+)"[^>]*>'
+                r'\s*<span class="type[^"]*"[^>]*>([^<]*)</span>'
+                r'\s*<span class="version">([^<]+)</span>', page):
+            entries.append((f"{m.group(1)}/download/{m.group(2)}",
+                            f"{m.group(3)} {m.group(4)}"))
         if version:
             matches = [(u, t) for u, t in entries
                        if version in t or version in u
