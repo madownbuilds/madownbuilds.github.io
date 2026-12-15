@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T16:40:54Z",
+  "generated_at": "2026-12-15T17:08:15Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -105,7 +105,28 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "unavailable"
+          "status": "ok",
+          "bundle_version": "1.21.0-dev.1",
+          "stock_version": "8.4.0.1038368332",
+          "package": "app.reseam.android.apps.photos",
+          "is_clone": true,
+          "filename": "photos-beta.apk",
+          "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/photos-beta.apk",
+          "size": 71508322,
+          "sha256": "1dd75a6b93aee95b6c97ae1ae3e1d84b0a111ee629b2db52c87887bf718f1868",
+          "built_at": "2026-12-15T17:08:15Z",
+          "patches": [
+            "GmsCore support",
+            "Disable telemetry",
+            "Unlimited backup storage",
+            "Custom branding",
+            "Places map fix",
+            "top.madkarma.patches.googlephotos.settings.googlePhotosSettings"
+          ],
+          "patches_mode": "applied",
+          "applied_count": 6,
+          "failed_count": 0,
+          "failed_patches": []
         }
       },
       "original_package": "com.google.android.apps.photos",
