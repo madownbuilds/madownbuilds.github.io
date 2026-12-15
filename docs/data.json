@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T19:43:36Z",
+  "generated_at": "2026-12-15T20:10:01Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -629,15 +629,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.2",
+          "bundle_version": "2.7.0-dev.3",
           "stock_version": "2026.40.0",
           "package": "com.reddit.frontpage.morphe",
           "is_clone": true,
           "filename": "reddit-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/reddit-morphe-beta.apk",
           "size": 73293268,
-          "sha256": "3fb355ffe9fa75b6e15f691663adeebfe2459af5d44e5fd0ab6d6f1ab4281384",
-          "built_at": "2026-12-15T16:38:40Z",
+          "sha256": "3fed55b2a531f5de5eb392ca7f8c602301dcce23b47c485924462cb6e434a441",
+          "built_at": "2026-12-15T20:08:10Z",
           "patches": [
             "Always show Hide",
             "App icon",
@@ -1266,15 +1266,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.2",
+          "bundle_version": "2.7.0-dev.3",
           "stock_version": "21.35.448",
           "package": "app.morphe.android.youtube",
           "is_clone": true,
           "filename": "youtube-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/youtube-morphe-beta.apk",
-          "size": 137790175,
-          "sha256": "63301396bcbfd1577240dca0521feb162560562e221075ff07a1f37ac9191c21",
-          "built_at": "2026-12-15T16:39:41Z",
+          "size": 137855711,
+          "sha256": "4c9143c892c69afef2d4bc04d8d850cc1361fb8d23c80ce5fffe2d1027b72f31",
+          "built_at": "2026-12-15T20:09:02Z",
           "patches": [
             "AI channel filter",
             "Add to queue",
@@ -1582,15 +1582,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.2",
+          "bundle_version": "2.7.0-dev.3",
           "stock_version": "9.35.54",
           "package": "app.morphe.android.apps.youtube.music",
           "is_clone": true,
           "filename": "ytmusic-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/ytmusic-morphe-beta.apk",
           "size": 74076934,
-          "sha256": "2429f35bef7a391de6fe59ba49effd2ae6d5aad547046e6a3f5c0b17fca4cd41",
-          "built_at": "2026-12-15T16:40:54Z",
+          "sha256": "9a61c82333ab69c68e14d0fee4f2f84929e1917e49f4fdc1a25efb2e32725130",
+          "built_at": "2026-12-15T20:10:01Z",
           "patches": [
             "A-B loop",
             "Android Auto",
