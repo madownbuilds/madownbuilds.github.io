@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T00:13:19Z",
+  "generated_at": "2026-12-16T01:46:13Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -138,15 +138,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.19.1",
+          "bundle_version": "1.19.2",
           "stock_version": "453.0.0.57.79",
           "package": "com.instagram.android.clone",
           "is_clone": true,
           "filename": "instagram-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/instagram-reseam.apk",
           "size": 316903004,
-          "sha256": "55fa8c6557fba210532ddf747c43d511be61ddd739275746581e51901de0b337",
-          "built_at": "2026-12-16T00:09:01Z",
+          "sha256": "93aaae6009b1bd7e5af3b8c55ba94aa4b26f39b959d0912871a0f97bda8c101d",
+          "built_at": "2026-12-16T01:39:23Z",
           "patches": [
             "Fix push registration crash",
             "Fix signature check",
@@ -437,15 +437,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.19.1",
+          "bundle_version": "1.19.2",
           "stock_version": "14.42.0",
           "package": "com.pinterest.reseam",
           "is_clone": true,
           "filename": "pinterest.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/pinterest.apk",
-          "size": 67671365,
-          "sha256": "72d546f851d3aefac0714ac423a036c2ba041c561c949242ec0330f0fab56ec6",
-          "built_at": "2026-12-16T00:09:50Z",
+          "size": 67676565,
+          "sha256": "3bd5201d27122334a21b40c78154a262112c2bb7a24e411e0e73f8a62db3f987",
+          "built_at": "2026-12-16T01:40:41Z",
           "patches": [
             "Fix push notifications",
             "Reseam settings entry",
@@ -541,15 +541,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.19.1",
+          "bundle_version": "1.19.2",
           "stock_version": "2026.41.0",
           "package": "com.reddit.frontpage.reseam",
           "is_clone": true,
           "filename": "reddit-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/reddit-reseam.apk",
           "size": 65001192,
-          "sha256": "36ce0773b6aa2f6dcbc2afc9b9b163d91ff62defe5ceec94bb55cd5567942639",
-          "built_at": "2026-12-16T00:10:44Z",
+          "sha256": "ad5d73dad6d32719fff166f6745ee3a48662317749199091ee21624652cf57b5",
+          "built_at": "2026-12-16T01:42:52Z",
           "patches": [
             "Spoof signature",
             "Hide comment ads",
@@ -1011,15 +1011,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.19.1",
+          "bundle_version": "1.19.2",
           "stock_version": "12.46.1-prod.01",
           "package": "com.twitter.android.reseam",
           "is_clone": true,
           "filename": "twitter-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/twitter-reseam.apk",
           "size": 151861021,
-          "sha256": "03d01c36229fe4aa20cfc9784ad2ee70508144e7bc887a6689a3b44b00880e4e",
-          "built_at": "2026-12-16T00:11:38Z",
+          "sha256": "7ea0c56f6e6947e8c1932cf5a02185e7462d1bbea9ac5a3c6e0ec50880b9681a",
+          "built_at": "2026-12-16T01:44:16Z",
           "patches": [
             "Reseam settings entry",
             "Customize Home tabs",
@@ -1155,15 +1155,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.19.1",
+          "bundle_version": "1.19.2",
           "stock_version": "21.40.166",
           "package": "com.google.android.youtube.reseam",
           "is_clone": true,
           "filename": "youtube-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/youtube-reseam.apk",
-          "size": 120606222,
-          "sha256": "3f566046e4adae7507ff4a3bf78d04fc07b87b997daf5a0c915bd96d24f86e6c",
-          "built_at": "2026-12-16T00:12:24Z",
+          "size": 120608902,
+          "sha256": "3d9fafbfe632c922f9b60ca05be95089728ecf7c57daf0911f6bc0fc30685ebf",
+          "built_at": "2026-12-16T01:45:12Z",
           "patches": [
             "More double-tap seek lengths",
             "Block video ads",
@@ -1731,15 +1731,15 @@
       "channels": {
         "stable": {
           "status": "ok",
-          "bundle_version": "1.19.1",
+          "bundle_version": "1.19.2",
           "stock_version": "9.40.51",
           "package": "com.google.android.apps.youtube.music.reseam",
           "is_clone": true,
           "filename": "ytmusic-reseam.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/ytmusic-reseam.apk",
-          "size": 64073675,
-          "sha256": "278d9592e2d36231496d5e810b9941b44476880f9ae3150f2da392abd0a94467",
-          "built_at": "2026-12-16T00:13:19Z",
+          "size": 64076351,
+          "sha256": "52f1a631a0b159e7dc45c75f89c6ad4e10edd01ed7bd343504753f6fed2ebbca",
+          "built_at": "2026-12-16T01:46:13Z",
           "patches": [
             "Theme",
             "Hide Premium promotions",
