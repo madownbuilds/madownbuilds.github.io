@@ -73,8 +73,27 @@ h1 {
 }
 
 .lede { margin: 0 0 8px; max-width: 40em; color: #5f6368; font-size: 1.05rem; }
-.freshness { margin: 0; color: #5f6368; font-size: 0.95rem; }
-.freshness strong { color: #14532d; }
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.stat {
+  flex: 1 1 150px;
+  padding: 12px 16px;
+  border: 1px solid #eceef0;
+  border-radius: 14px;
+  background: #fbfcfb;
+}
+.stat-num {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #14532d;
+}
+.stat-label { display: block; margin-top: 2px; color: #5f6368; font-size: 0.85rem; }
 
 a { color: #14532d; text-decoration: none; }
 a:hover { text-decoration: underline; }
