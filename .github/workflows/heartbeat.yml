@@ -1,0 +1,41 @@
+name: Heartbeat trigger
+
+# Self-sustaining 30-minute trigger, independent of any external
+# service or agent. Each run dispatches the patch check, waits,
+# then dispatches itself again. The 6x/day schedule revives the
+# chain if a link ever breaks. Public repo: Actions minutes free.
+# The check workflow is idempotent, so overlapping triggers from
+# the schedule, this chain, or a manual dispatch never double-build.
+
+on:
+  schedule:
+    - cron: "11 0 * * *"
+    - cron: "46 4 * * *"
+    - cron: "08 8 * * *"
+    - cron: "52 12 * * *"
+    - cron: "29 16 * * *"
+    - cron: "03 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: madownbuilds-heartbeat
+  cancel-in-progress: true
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Dispatch patch check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run check.yml -R "$GITHUB_REPOSITORY"
+      - name: Wait 30 minutes
+        run: sleep 1800
+      - name: Dispatch next heartbeat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run heartbeat.yml -R "$GITHUB_REPOSITORY"
