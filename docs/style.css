@@ -156,8 +156,28 @@ li.asset {
 .label.clone { background: #e2f2e6; color: #14532d; }
 .label.standard { background: #fbf0d3; color: #7a5c00; }
 
-.asset-meta { color: #5f6368; font-size: 0.9rem; margin-top: 3px;
-              padding-right: 140px; }
+.asset-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px 18px;
+  margin: 12px 140px 0 0;
+}
+.asset-meta dt {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa0a6;
+}
+.asset-meta dd {
+  margin: 2px 0 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #16181d;
+  word-break: break-all;
+}
+.meta-sub { display: block; font-size: 0.8rem; font-weight: 400; color: #80868b; }
+.stale { margin: 8px 140px 0 0; color: #7a5c00; font-size: 0.9rem; }
 
 a.btn {
   position: absolute;
@@ -190,7 +210,9 @@ details li { break-inside: avoid; }
 
 @media (max-width: 640px) {
   details ul { columns: 1; }
-  .asset-main, .asset-meta { padding-right: 128px; }
+  .asset-main { padding-right: 128px; }
+  .asset-meta { margin-right: 0; }
+  .stale { margin-right: 0; }
   h1 { font-size: 1.9rem; }
 }
 

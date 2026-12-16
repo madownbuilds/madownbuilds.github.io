@@ -90,17 +90,18 @@ function channelRow(name, ch, variant) {
     ? `${applied} patches applied, ${ch.failed_count} failed`
     : `${applied} patches applied`;
   const stale = ch.status === "failed"
-    ? ` A newer build failed, so this is the last good one.` : "";
+    ? "A newer build failed, so this is the last good one." : "";
   return `<li class="asset">
     <div class="asset-main">
       <span class="asset-name">${label}</span>
       ${packageLabel(variant, ch)}
     </div>
-    <div class="asset-meta">
-      app <code>${esc(ch.stock_version || "")}</code> ·
-      patches <code>${esc(ch.bundle_version || "")}</code> ·
-      ${fmtSize(ch.size)} · built ${fmtDate(ch.built_at)}${stale}
-    </div>
+    <dl class="asset-meta">
+      <div><dt>APK version</dt><dd>${esc(ch.stock_version || "—")}</dd></div>
+      <div><dt>Patch version</dt><dd>${esc(ch.bundle_version || "—")}</dd></div>
+      <div><dt>Size</dt><dd>${fmtSize(ch.size)}</dd></div>
+      <div><dt>Built</dt><dd>${ago(ch.built_at)}<span class="meta-sub">${fmtDate(ch.built_at)}</span></dd></div>
+    </dl>${stale ? `<p class="stale">${stale.trim()}</p>` : ""}
     <details>
       <summary>${summary}</summary>
       <ul>${note}${patches.map((p) => `<li>${esc(p)}</li>`).join("")}${failedHtml}</ul>
