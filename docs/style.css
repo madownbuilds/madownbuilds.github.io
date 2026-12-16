@@ -210,10 +210,22 @@ details li { break-inside: avoid; }
 
 @media (max-width: 640px) {
   details ul { columns: 1; }
-  .asset-main { padding-right: 128px; }
+  .asset-main { padding-right: 0; }
   .asset-meta { margin-right: 0; }
   .stale { margin-right: 0; }
   h1 { font-size: 1.9rem; }
+  /* Download button becomes a full-width bar below the details
+     instead of floating over them. */
+  a.btn {
+    position: static;
+    transform: none;
+    display: flex;
+    width: 100%;
+    margin-top: 14px;
+    box-sizing: border-box;
+  }
+  .stat { flex: 1 1 40%; }
+  .stat:last-child { flex-basis: 100%; }
 }
 
 footer { border-top: 1px solid #eceef0; margin-top: 56px; padding-top: 6px;
