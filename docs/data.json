@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T23:48:23Z",
+  "generated_at": "2026-12-17T09:22:51Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -106,15 +106,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "1.21.0-dev.1",
+          "bundle_version": "1.21.0-dev.2",
           "stock_version": "8.4.0.1038368332",
           "package": "app.reseam.android.apps.photos",
           "is_clone": true,
           "filename": "photos-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/photos-beta.apk",
           "size": 71508322,
-          "sha256": "037b82578f5631536d09086ffc9d9f450aab0a906d0354d007734a8bd8afec49",
-          "built_at": "2026-12-16T08:31:44Z",
+          "sha256": "2a727a9d50652c705a26e8bc8c7c1c87ac6bfdacdb2a0dd1da61cfc1e05c27fa",
+          "built_at": "2026-12-17T09:20:17Z",
           "patches": [
             "GmsCore support",
             "Disable telemetry",
@@ -754,15 +754,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.4",
+          "bundle_version": "2.7.0-dev.5",
           "stock_version": "2026.40.0",
           "package": "com.reddit.frontpage.morphe",
           "is_clone": true,
           "filename": "reddit-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/reddit-morphe-beta.apk",
-          "size": 73379284,
-          "sha256": "85c3d9a8f1a9b0bf9a9682a3a270fb9743e229c29f2442f4d4968fbab0a07fb9",
-          "built_at": "2026-12-16T08:43:24Z",
+          "size": 73395668,
+          "sha256": "e2d7bb2df50bee2c133c1a1e40a85f17d44865163c37382dec3a008aaf0c402e",
+          "built_at": "2026-12-17T09:21:10Z",
           "patches": [
             "Always show Hide",
             "App icon",
@@ -1579,15 +1579,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.4",
+          "bundle_version": "2.7.0-dev.5",
           "stock_version": "21.35.448",
           "package": "app.morphe.android.youtube",
           "is_clone": true,
           "filename": "youtube-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/youtube-morphe-beta.apk",
-          "size": 137900767,
-          "sha256": "5c304537e9a947ff6239c1108eaf4b013dcddb2731c1f858d1f08dc99474e393",
-          "built_at": "2026-12-16T08:49:02Z",
+          "size": 137974495,
+          "sha256": "fa39180eaf14456d0365f5fc7d09e5644bc7312a0def54c7c8151fb251f0cf98",
+          "built_at": "2026-12-17T09:21:58Z",
           "patches": [
             "AI channel filter",
             "Add to queue",
@@ -1646,6 +1646,7 @@
             "Fullscreen video scale",
             "Ghost mode",
             "Glass menus",
+            "Glass player control buttons",
             "Glass thumbnail badges",
             "GmsCore support",
             "Hide Shorts components",
@@ -1731,7 +1732,7 @@
             "Android Auto parked app mode"
           ],
           "patches_mode": "applied",
-          "applied_count": 140,
+          "applied_count": 141,
           "failed_count": 0,
           "failed_patches": []
         }
@@ -1947,15 +1948,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.4",
+          "bundle_version": "2.7.0-dev.5",
           "stock_version": "9.35.54",
           "package": "app.morphe.android.apps.youtube.music",
           "is_clone": true,
           "filename": "ytmusic-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/ytmusic-morphe-beta.apk",
-          "size": 74093318,
-          "sha256": "35e3638aaa992417c2077f4d7fad109b4e62d05dcb84c0f66d68236c1a160990",
-          "built_at": "2026-12-16T08:51:31Z",
+          "size": 74121990,
+          "sha256": "5a57bd0f67485304efe3cdaf3da7adb7028d42bd00e153ea2ebcf11a419cabd9",
+          "built_at": "2026-12-17T09:22:51Z",
           "patches": [
             "A-B loop",
             "Android Auto",
@@ -2018,6 +2019,7 @@
             "Scrobbling",
             "Settings assistant",
             "Settings menu filter",
+            "Share links of other music services",
             "Shuffle only unplayed album tracks",
             "Skip silence",
             "Smart downloads",
@@ -2031,7 +2033,7 @@
             "Third-party lyrics"
           ],
           "patches_mode": "applied",
-          "applied_count": 72,
+          "applied_count": 73,
           "failed_count": 0,
           "failed_patches": []
         }
