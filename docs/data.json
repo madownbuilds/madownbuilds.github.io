@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T09:20:57Z",
+  "generated_at": "2026-12-18T09:53:42Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -762,15 +762,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.5",
+          "bundle_version": "2.7.0-dev.6",
           "stock_version": "2026.40.0",
           "package": "com.reddit.frontpage.morphe",
           "is_clone": true,
           "filename": "reddit-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/reddit-morphe-beta.apk",
-          "size": 73395668,
-          "sha256": "e2d7bb2df50bee2c133c1a1e40a85f17d44865163c37382dec3a008aaf0c402e",
-          "built_at": "2026-12-17T09:21:10Z",
+          "size": 73461204,
+          "sha256": "7e7b7ba97ddd5446aedddd032d3b82d88f25e7c64b0426ee6dc63347d88f06f6",
+          "built_at": "2026-12-18T09:51:00Z",
           "patches": [
             "Always show Hide",
             "App icon",
@@ -861,6 +861,7 @@
             "Spoof signature",
             "Start as guest",
             "Subreddit filters",
+            "Swipe posts",
             "Swipe up for comments",
             "Tablet grid feed",
             "Theme",
@@ -870,7 +871,7 @@
             "Clone app"
           ],
           "patches_mode": "applied",
-          "applied_count": 96,
+          "applied_count": 97,
           "failed_count": 0,
           "failed_patches": []
         }
@@ -1587,15 +1588,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.5",
+          "bundle_version": "2.7.0-dev.6",
           "stock_version": "21.35.448",
           "package": "app.morphe.android.youtube",
           "is_clone": true,
           "filename": "youtube-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/youtube-morphe-beta.apk",
-          "size": 137974495,
-          "sha256": "fa39180eaf14456d0365f5fc7d09e5644bc7312a0def54c7c8151fb251f0cf98",
-          "built_at": "2026-12-17T09:21:58Z",
+          "size": 138278172,
+          "sha256": "85d3c7987c2fbf6cee3e384d3fcfc2643173f265f0c3846cab20ef849393c8d2",
+          "built_at": "2026-12-18T09:52:14Z",
           "patches": [
             "AI channel filter",
             "Add to queue",
@@ -1673,6 +1674,7 @@
             "Hide timestamp",
             "Hide video action buttons",
             "Hold gesture",
+            "Keyboard shortcuts",
             "Loop count",
             "Loop video",
             "Mark as watched",
@@ -1703,6 +1705,7 @@
             "Remove background playback restrictions",
             "Remove viewer discretion dialog",
             "Replay slower button",
+            "Restore home feed",
             "Restore original titles",
             "Return YouTube Dislike",
             "Return YouTube Username",
@@ -1740,7 +1743,7 @@
             "Android Auto parked app mode"
           ],
           "patches_mode": "applied",
-          "applied_count": 141,
+          "applied_count": 143,
           "failed_count": 0,
           "failed_patches": []
         }
@@ -1956,15 +1959,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "2.7.0-dev.5",
+          "bundle_version": "2.7.0-dev.6",
           "stock_version": "9.35.54",
           "package": "app.morphe.android.apps.youtube.music",
           "is_clone": true,
           "filename": "ytmusic-morphe-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/ytmusic-morphe-beta.apk",
-          "size": 74121990,
-          "sha256": "5a57bd0f67485304efe3cdaf3da7adb7028d42bd00e153ea2ebcf11a419cabd9",
-          "built_at": "2026-12-17T09:22:51Z",
+          "size": 74150662,
+          "sha256": "c65825646bb47e309f532c7e63084822c2769cf17242459f882df9038e9c0d44",
+          "built_at": "2026-12-18T09:53:42Z",
           "patches": [
             "A-B loop",
             "Android Auto",
