@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-19T14:43:34Z",
+  "generated_at": "2026-12-19T14:55:24Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
       "provider": "JasonWu",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "5.1.0",
           "stock_version": "18.8.3.1022711984-release-arm64-v8a",
@@ -67,10 +67,14 @@
           "patches_mode": "applied",
           "applied_count": 46,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
-          "status": "unavailable"
+        "beta_clone": {
+          "status": "unavailable",
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.google.android.inputmethod.latin",
@@ -80,7 +84,7 @@
       "app": "Google Photos",
       "provider": "MadKarma",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.21.0",
           "stock_version": "8.4.0.1038368332",
@@ -102,9 +106,11 @@
           "patches_mode": "applied",
           "applied_count": 6,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "ok",
           "bundle_version": "1.22.0-dev.1",
           "stock_version": "8.4.0.1038368332",
@@ -126,7 +132,9 @@
           "patches_mode": "applied",
           "applied_count": 6,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.google.android.apps.photos",
@@ -136,7 +144,7 @@
       "app": "Instagram",
       "provider": "Reseam",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.22.0",
           "stock_version": "453.0.0.57.79",
@@ -185,9 +193,11 @@
           "patches_mode": "applied",
           "applied_count": 33,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "453.0.0.57.79",
@@ -236,7 +246,9 @@
           "patches_mode": "applied",
           "applied_count": 33,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.instagram.android",
@@ -246,7 +258,7 @@
       "app": "Instagram",
       "provider": "Piko",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "failed",
           "bundle_version": "3.12.0",
           "stock_version": "456.0.0.53.78",
@@ -336,9 +348,11 @@
           "failed_count": 0,
           "failed_patches": [],
           "error": "clone required but built package com.instagram.android matches original com.instagram.android; universal/clone patch did not take effect",
-          "attempted_at": "2026-12-19T14:43:31Z"
+          "attempted_at": "2026-12-19T14:43:31Z",
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "ok",
           "bundle_version": "3.13.0-dev.2",
           "stock_version": "458.0.0.58.163",
@@ -427,7 +441,9 @@
           "patches_mode": "applied",
           "applied_count": 73,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.instagram.android",
@@ -437,7 +453,7 @@
       "app": "Pinterest",
       "provider": "Reseam",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.22.0",
           "stock_version": "14.42.0",
@@ -466,9 +482,11 @@
           "patches_mode": "applied",
           "applied_count": 13,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "14.42.0",
@@ -497,7 +515,9 @@
           "patches_mode": "applied",
           "applied_count": 13,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.pinterest",
@@ -507,7 +527,7 @@
       "app": "Proton VPN",
       "provider": "Cossale",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "0.3.0",
           "stock_version": "5.20.98.0",
@@ -528,10 +548,14 @@
           "patches_mode": "applied",
           "applied_count": 5,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
-          "status": "unavailable"
+        "beta_clone": {
+          "status": "unavailable",
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "ch.protonvpn.android",
@@ -541,7 +565,7 @@
       "app": "Reddit",
       "provider": "Reseam",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.22.0",
           "stock_version": "2026.50.0",
@@ -589,9 +613,11 @@
           "patches_mode": "applied",
           "applied_count": 32,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "2026.50.0",
@@ -639,7 +665,9 @@
           "patches_mode": "applied",
           "applied_count": 32,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.reddit.frontpage",
@@ -649,7 +677,7 @@
       "app": "Reddit",
       "provider": "Morphe",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "2.6.0",
           "stock_version": "2026.40.0",
@@ -758,9 +786,11 @@
           "patches_mode": "applied",
           "applied_count": 93,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "ok",
           "bundle_version": "2.7.0-dev.7",
           "stock_version": "2026.40.0",
@@ -873,7 +903,9 @@
           "patches_mode": "applied",
           "applied_count": 97,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.reddit.frontpage",
@@ -883,7 +915,7 @@
       "app": "Twitter",
       "provider": "Piko",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "3.12.0",
           "stock_version": "12.48.1-prod.01",
@@ -949,9 +981,11 @@
           "patches_mode": "applied",
           "applied_count": 50,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "ok",
           "bundle_version": "3.13.0-dev.2",
           "stock_version": "12.50.0-prod.01",
@@ -1019,7 +1053,9 @@
           "patches_mode": "applied",
           "applied_count": 52,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.twitter.android",
@@ -1029,7 +1065,7 @@
       "app": "Twitter",
       "provider": "Reseam",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.22.0",
           "stock_version": "12.52.0-prod.01",
@@ -1110,9 +1146,11 @@
           "patches_mode": "applied",
           "applied_count": 65,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "12.46.1-prod.01",
@@ -1178,7 +1216,9 @@
           "patches_mode": "applied",
           "applied_count": 50,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.twitter.android",
@@ -1188,7 +1228,7 @@
       "app": "YouTube",
       "provider": "Reseam",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.22.0",
           "stock_version": "21.40.166",
@@ -1310,9 +1350,11 @@
           "patches_mode": "applied",
           "applied_count": 106,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "21.40.166",
@@ -1434,7 +1476,9 @@
           "patches_mode": "applied",
           "applied_count": 106,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.google.android.youtube",
@@ -1444,7 +1488,7 @@
       "app": "YouTube",
       "provider": "Morphe",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "2.6.0",
           "stock_version": "21.35.448",
@@ -1599,9 +1643,11 @@
           "patches_mode": "applied",
           "applied_count": 139,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "ok",
           "bundle_version": "2.7.0-dev.7",
           "stock_version": "21.35.448",
@@ -1761,7 +1807,9 @@
           "patches_mode": "applied",
           "applied_count": 144,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.google.android.youtube",
@@ -1771,7 +1819,7 @@
       "app": "YouTube Music",
       "provider": "Reseam",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "1.22.0",
           "stock_version": "9.40.51",
@@ -1823,9 +1871,11 @@
           "patches_mode": "applied",
           "applied_count": 36,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "9.40.51",
@@ -1877,7 +1927,9 @@
           "patches_mode": "applied",
           "applied_count": 36,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.google.android.apps.youtube.music",
@@ -1887,7 +1939,7 @@
       "app": "YouTube Music",
       "provider": "Morphe",
       "channels": {
-        "stable": {
+        "stable_clone": {
           "status": "ok",
           "bundle_version": "2.6.0",
           "stock_version": "9.35.54",
@@ -1971,9 +2023,11 @@
           "patches_mode": "applied",
           "applied_count": 68,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "clone"
         },
-        "beta": {
+        "beta_clone": {
           "status": "ok",
           "bundle_version": "2.7.0-dev.7",
           "stock_version": "9.35.54",
@@ -2063,7 +2117,9 @@
           "patches_mode": "applied",
           "applied_count": 74,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "beta",
+          "mode": "clone"
         }
       },
       "original_package": "com.google.android.apps.youtube.music",
@@ -2073,7 +2129,7 @@
       "app": "Sangeet",
       "provider": "Encore",
       "channels": {
-        "stable": {
+        "stable_standard": {
           "status": "ok",
           "bundle_version": "1.1.0",
           "stock_version": "9.2.4.2659",
@@ -2095,10 +2151,14 @@
           "patches_mode": "applied",
           "applied_count": 15,
           "failed_count": 0,
-          "failed_patches": []
+          "failed_patches": [],
+          "channel": "stable",
+          "mode": "standard"
         },
-        "beta": {
-          "status": "unavailable"
+        "beta_standard": {
+          "status": "unavailable",
+          "channel": "beta",
+          "mode": "standard"
         }
       },
       "original_package": null,

@@ -4,7 +4,7 @@
 Subcommands:
   check [--dispatch]   Compare provider bundle versions against docs/data.json.
                        With --dispatch, trigger build.yml for changed targets.
-  build --targets id:channel[,id:channel...]
+  build --targets id:slot[,id:slot...]  (slot = stable_clone, stable_standard, beta_clone, beta_standard)
   build --app ALL|<variant-id> --channel stable|beta|both
 
 All logs go to stderr. Secrets are read from signing/signing.properties and
@@ -72,10 +72,48 @@ def load_config():
     return cfg
 
 
+CHANNELS = ("stable", "beta")
+MODES = ("clone", "standard")
+
+
+def modes_for(variant):
+    """Every variant builds Clone and Standard; the disguised variant
+    stays Standard only (its definition lives in the private vault)."""
+    if variant.get("disguise"):
+        return ("standard",)
+    return tuple(variant.get("modes", MODES))
+
+
+def slots_for(variant):
+    return [f"{ch}_{mode}" for ch in CHANNELS for mode in modes_for(variant)]
+
+
+def parse_slot(slot, variant=None):
+    """'stable_clone' -> ('stable', 'clone'). Legacy 'stable'/'beta'
+    targets map to the clone slot (standard for the disguised one)."""
+    if slot in CHANNELS:
+        mode = "standard" if (variant and variant.get("disguise")) else "clone"
+        return slot, mode
+    channel, mode = slot.rsplit("_", 1)
+    if channel not in CHANNELS or mode not in MODES:
+        raise ValueError(f"bad slot {slot!r}")
+    return channel, mode
+
+
 def load_data():
     if DATA_PATH.exists():
-        return json.loads(DATA_PATH.read_text())
-    return {"generated_at": None, "variants": {}}
+        data = json.loads(DATA_PATH.read_text())
+    else:
+        data = {"generated_at": None, "variants": {}}
+    # Migrate pre-2026-12-19 data: channels were plain stable/beta and
+    # every build was a clone except the disguised standard one.
+    for entry in data.get("variants", {}).values():
+        channels = entry.get("channels", {})
+        for channel in CHANNELS:
+            if channel in channels:
+                mode = "standard" if entry.get("disguise") else "clone"
+                channels.setdefault(f"{channel}_{mode}", channels.pop(channel))
+    return data
 
 
 def save_data(data):
@@ -298,10 +336,11 @@ def fetch_metadata(cfg, provider_id, resolved, bundle_path=None):
     return []
 
 
-def generic_patch_names(patches, package, enable_patches=()):
+def generic_patch_names(patches, package, enable_patches=(),
+                        disable_patches=()):
     names = []
     for p in patches:
-        if p["hidden"] or not p["name"]:
+        if p["hidden"] or not p["name"] or p["name"] in disable_patches:
             continue
         if package in p["packages"] and (p["default"] or p["name"] in enable_patches):
             if p["name"] not in names:
@@ -916,14 +955,22 @@ def parse_reseam_output(output, patches):
     return applied, failed
 
 
-def patch_morphe(variant, bundle_path, stock_apk, out_apk, signing):
+def patch_morphe(variant, mode, bundle_path, stock_apk, out_apk, signing):
+    # enable_patches / morphe_options are the clone mechanism (Clone,
+    # Clone app, NewX: Clone + package options). Standard mode omits
+    # them and disables default-on rename/GmsCore patches instead, so
+    # the built APK keeps the original package name.
     cmd = ["java", "-jar", str(WORK / "tools" / "morphe.jar"), "patch",
            "-p", str(bundle_path)]
-    for name in variant.get("enable_patches", []):
-        cmd += ["--enable", name]
-    for opt in variant.get("morphe_options", []):
-        cmd += ["-O" + opt]
-    result_file = WORK / f"result-{variant['id']}.json"
+    if mode == "clone":
+        for name in variant.get("enable_patches", []):
+            cmd += ["--enable", name]
+        for opt in variant.get("morphe_options", []):
+            cmd += ["-O" + opt]
+    else:
+        for name in variant.get("standard_disable_patches", []):
+            cmd += ["--disable", name]
+    result_file = WORK / f"result-{variant['id']}-{mode}.json"
     cmd += ["--striplibs=arm64-v8a", "--continue-on-error",
             "--result-file", str(result_file),
             "--keystore", signing["_keystore_path"],
@@ -933,7 +980,7 @@ def patch_morphe(variant, bundle_path, stock_apk, out_apk, signing):
     return run_capture(cmd)
 
 
-def patch_reseam(cfg, variant, bundles, stock_apk, out_apk, signing):
+def patch_reseam(cfg, variant, mode, bundles, stock_apk, out_apk, signing):
     """bundles: list of (provider_id, path). Identity-crisis is always added
     by the caller; failures are surfaced, never silently dropped."""
     cmd = [str(WORK / "tools" / "reseam"), "patch", str(stock_apk)]
@@ -942,10 +989,18 @@ def patch_reseam(cfg, variant, bundles, stock_apk, out_apk, signing):
         key = cfg["providers"][provider_id].get("trust_key")
         if key:
             cmd += ["--trust", key]
-    for name in variant.get("enable_patches", []):
-        cmd += ["--enable", name]
-    for opt in variant.get("reseam_options", []):
-        cmd += ["--option", opt]
+    if mode == "clone":
+        for name in variant.get("enable_patches", []):
+            cmd += ["--enable", name]
+        for opt in variant.get("reseam_options", []):
+            cmd += ["--option", opt]
+    else:
+        # Clone Instagram is default-on; GmsCore support (YouTube,
+        # YouTube Music, Photos, Pinterest) redirects Google services
+        # to MicroG and renames the package. Both must be off for a
+        # standard build that keeps the original package.
+        for name in variant.get("standard_disable_patches", []):
+            cmd += ["--disable", name]
     cmd += ["--abi", "arm64-v8a", "--leave-out-failed",
             "--keystore", signing["_keystore_path"],
             "--output", str(out_apk)]
@@ -1040,11 +1095,16 @@ def publish(apk):
     return f"https://github.com/{repo}/releases/download/all/{apk.name}"
 
 
-def output_name(variant, channel):
-    name = variant["output"]
+def output_name(variant, channel, mode):
+    # Clone names are unchanged from before (existing download URLs
+    # keep working); standard builds get a -standard suffix. The
+    # disguised variant is standard-only and keeps its plain name.
+    base = variant["output"][:-4]
+    if mode == "standard" and not variant.get("disguise"):
+        base += "-standard"
     if channel == "beta":
-        name = name[:-4] + "-beta.apk"
-    return name
+        base += "-beta"
+    return base + ".apk"
 
 
 def prepare_stock(stock_apk):
@@ -1104,7 +1164,9 @@ def prepare_stock(stock_apk):
 
 # --------------------------------------------------------------------- build
 
-def build_variant(cfg, data, variant, channel, signing, bundle_cache):
+def build_variant(cfg, data, variant, slot, signing, bundle_cache):
+    channel, mode = parse_slot(slot, variant)
+    slot = f"{channel}_{mode}"
     vid = variant["id"]
     provider_id = variant["provider"]
     kind = cfg["providers"][provider_id]["kind"]
@@ -1124,10 +1186,10 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
                               if len(p) > 3)
     entry["original_package"] = None if variant.get("disguise") else variant["package"]
     entry["disguise"] = bool(variant.get("disguise"))
-    prev = entry["channels"].get(channel, {})
+    prev = entry["channels"].get(slot, {})
 
     def fail(msg):
-        entry["channels"][channel] = {**prev, "status": "failed",
+        entry["channels"][slot] = {**prev, "status": "failed",
                                       "error": redact(msg)[:500],
                                       "attempted_at": datetime.now(timezone.utc)
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")}
@@ -1139,26 +1201,26 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
         if cache_key not in bundle_cache:
             resolved = resolve_provider(cfg, provider_id, channel)
             if resolved is None:
-                entry["channels"][channel] = {**prev, "status": "unavailable"}
+                entry["channels"][slot] = {**prev, "status": "unavailable"}
                 save_data(data)
-                log(f"{vid} [{channel}]: no {channel} bundle available, skipping")
+                log(f"{vid} [{slot}]: no {channel} bundle available, skipping")
                 return "unavailable"
             bundle_path = WORK / "bundles" / f"{provider_id}-{channel}.bundle"
             download(resolved["bundle_url"], bundle_path)
             patches = fetch_metadata(cfg, provider_id, resolved, bundle_path)
             bundle_cache[cache_key] = (resolved, bundle_path, patches)
         resolved, bundle_path, patches = bundle_cache[cache_key]
-        log(f"{vid} [{channel}]: bundle {provider_id} {resolved['version']}")
+        log(f"{vid} [{slot}]: bundle {provider_id} {resolved['version']}")
 
         stock_version = supported_stock_version(patches, variant["package"])
         stock_apk = WORK / "stock" / f"{vid}-{stock_version or 'latest'}.apk"
         if not stock_apk.exists():
             _, stock_version = download_stock(
                 variant, stock_version, stock_apk)
-        log(f"{vid} [{channel}]: stock {stock_version}")
+        log(f"{vid} [{slot}]: stock {stock_version}")
         stock_apk = prepare_stock(stock_apk)
 
-        out_apk = OUT / output_name(variant, channel)
+        out_apk = OUT / output_name(variant, channel, mode)
         out_apk.parent.mkdir(parents=True, exist_ok=True)
         if out_apk.exists():
             out_apk.unlink()
@@ -1166,29 +1228,32 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
         original_package = stock_info["package"] or variant["package"]
         if not variant.get("disguise"):
             entry["original_package"] = original_package
-        log(f"{vid} [{channel}]: original package {original_package}")
-        generic = generic_patch_names(patches, variant["package"],
-                                      variant.get("enable_patches", ()))
+        log(f"{vid} [{slot}]: original package {original_package}")
+        generic = generic_patch_names(
+            patches, variant["package"],
+            variant.get("enable_patches", ()) if mode == "clone" else (),
+            variant.get("standard_disable_patches", ())
+            if mode == "standard" else ())
         if kind == "morphe":
-            rc, output = patch_morphe(variant, bundle_path, stock_apk,
+            rc, output = patch_morphe(variant, mode, bundle_path, stock_apk,
                                       out_apk, signing)
             applied, failed = parse_morphe_output(output)
             for line in output.splitlines():
                 if any(k in line for k in ("Clone", "clone", "Applied",
                                            "Failed", "Skipped", "skipped",
                                            "not compatible", "WARNING")):
-                    log(f"{vid} [{channel}] cli: {line.strip()[:200]}")
-            result_file = WORK / f"result-{vid}.json"
+                    log(f"{vid} [{slot}] cli: {line.strip()[:200]}")
+            result_file = WORK / f"result-{vid}-{mode}.json"
             if result_file.exists():
                 try:
                     result = json.loads(result_file.read_text())
-                    log(f"{vid} [{channel}]: result applied="
+                    log(f"{vid} [{slot}]: result applied="
                         f"{result.get('appliedPatches')}")
                     for key in ("failedPatches", "failed_patches", "failures"):
                         for item in result.get(key) or []:
-                            log(f"{vid} [{channel}]: FAILED PATCH {item}")
+                            log(f"{vid} [{slot}]: FAILED PATCH {item}")
                 except Exception as exc:
-                    log(f"{vid} [{channel}]: result-file unreadable {exc}")
+                    log(f"{vid} [{slot}]: result-file unreadable {exc}")
             patches_mode = "applied" if applied else "generic"
             if not applied:
                 applied = [n for n in generic if n not in failed]
@@ -1212,13 +1277,13 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
                 bundle_cache[ikey] = (ires, ipath, fetch_metadata(
                     cfg, "identity-crisis", ires, ipath))
             bundles.append(("identity-crisis", bundle_cache[ikey][1]))
-            rc, output = patch_reseam(cfg, variant, bundles, stock_apk,
+            rc, output = patch_reseam(cfg, variant, mode, bundles, stock_apk,
                                       out_apk, signing)
             applied, failed = parse_reseam_output(output, patches)
             patches_mode = "applied" if applied else "generic"
             if not applied:
                 applied = [n for n in generic if n not in failed]
-        log(f"{vid} [{channel}]: patch rc={rc} applied={len(applied)} "
+        log(f"{vid} [{slot}]: patch rc={rc} applied={len(applied)} "
             f"failed={len(failed)} mode={patches_mode}")
         if rc != 0 or not out_apk.exists():
             tail = "\n".join(output.splitlines()[-25:])
@@ -1227,13 +1292,18 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
         strip_non_arm64(out_apk, signing)
         info = verify_apk(out_apk)
         is_clone = bool(info["package"]) and info["package"] != original_package
-        log(f"{vid} [{channel}]: built package {info['package']} "
+        log(f"{vid} [{slot}]: built package {info['package']} "
             f"({'clone' if is_clone else 'standard'})")
-        if variant.get("require_clone") and not is_clone:
-            fail(f"clone required but built package {info['package']} "
-                 f"matches original {original_package}; universal/clone "
-                 f"patch did not take effect")
-        if variant.get("expected_package") and info["package"] and \
+        if mode == "clone" and not is_clone:
+            fail(f"clone build came out standard: built package "
+                 f"{info['package']} matches original {original_package}; "
+                 f"universal/clone patch did not take effect")
+        if mode == "standard" and is_clone:
+            fail(f"standard build came out clone: built package "
+                 f"{info['package']} != original {original_package}; "
+                 f"a rename patch is still applying")
+        if mode == "clone" and variant.get("expected_package") and \
+                info["package"] and \
                 info["package"] != variant["expected_package"]:
             log(f"WARNING {vid}: package {info['package']} != expected "
                 f"{variant['expected_package']}")
@@ -1245,8 +1315,10 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
             shown_failed = []
         else:
             shown_patches, shown_failed = applied, failed
-        entry["channels"][channel] = {
+        entry["channels"][slot] = {
             "status": "ok",
+            "channel": channel,
+            "mode": mode,
             "bundle_version": resolved["version"],
             "stock_version": info["version_name"] or stock_version,
             "package": None if variant.get("disguise") else
@@ -1264,10 +1336,10 @@ def build_variant(cfg, data, variant, channel, signing, bundle_cache):
             "failed_patches": shown_failed,
         }
         save_data(data)
-        log(f"{vid} [{channel}]: published {out_apk.name}")
+        log(f"{vid} [{slot}]: published {out_apk.name}")
         return "ok"
     except Exception as e:  # noqa: BLE001
-        entry["channels"][channel] = {**prev, "status": "failed",
+        entry["channels"][slot] = {**prev, "status": "failed",
                                       "error": str(e)[:500],
                                       "attempted_at": datetime.now(timezone.utc)
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")}
@@ -1285,24 +1357,25 @@ def cmd_build(args):
         for t in args.targets.split(","):
             t = t.strip()
             if t:
-                vid, channel = t.rsplit(":", 1)
-                targets.append((vid, channel))
+                vid, slot = t.rsplit(":", 1)
+                targets.append((vid, slot))
     else:
-        channels = ["stable", "beta"] if args.channel == "both" else [args.channel]
+        channels = list(CHANNELS) if args.channel == "both" else [args.channel]
         ids = list(variants) if args.app == "ALL" else [args.app]
-        targets = [(vid, ch) for vid in ids for ch in channels]
+        targets = [(vid, f"{ch}_{mode}") for vid in ids
+                   for ch in channels for mode in modes_for(variants[vid])]
     WORK.mkdir(parents=True, exist_ok=True)
     bundle_cache = {}
     failures = []
-    for vid, channel in targets:
+    for vid, slot in targets:
         if vid not in variants:
-            failures.append(f"{vid}:{channel} unknown variant")
+            failures.append(f"{vid}:{slot} unknown variant")
             continue
         try:
-            build_variant(cfg, data, variants[vid], channel, signing, bundle_cache)
+            build_variant(cfg, data, variants[vid], slot, signing, bundle_cache)
         except Exception as e:  # noqa: BLE001 - continue other variants
-            log(f"FAILED {vid} [{channel}]: {e}")
-            failures.append(f"{vid}:{channel}")
+            log(f"FAILED {vid} [{slot}]: {e}")
+            failures.append(f"{vid}:{slot}")
     (WORK / "summary.json").write_text(json.dumps(
         {"targets": [f"{v}:{c}" for v, c in targets], "failures": failures}))
     if failures:
@@ -1320,7 +1393,8 @@ def cmd_check(args):
     changed = []
     provider_versions = {}
     for variant in cfg["variants"]:
-        for channel in ("stable", "beta"):
+        for slot in slots_for(variant):
+            channel, _mode = parse_slot(slot, variant)
             key = (variant["provider"], channel)
             if key not in provider_versions:
                 try:
@@ -1330,14 +1404,23 @@ def cmd_check(args):
                     log(f"check: cannot resolve {key}: {e}")
                     provider_versions[key] = "error"
             latest = provider_versions[key]
-            if latest in (None, "error"):
+            if latest == "error":
                 continue
-            recorded = (data["variants"].get(variant["id"], {})
-                        .get("channels", {}).get(channel, {})
-                        .get("bundle_version"))
-            if recorded != latest:
-                changed.append(f"{variant['id']}:{channel}")
-                log(f"changed: {variant['id']} [{channel}] "
+            slot_entry = (data["variants"].get(variant["id"], {})
+                          .get("channels", {}).get(slot, {}))
+            recorded = slot_entry.get("bundle_version")
+            if latest is None:
+                # Beta suppressed (no prerelease newer than stable):
+                # dispatch once so a stale beta slot is marked
+                # unavailable instead of showing an old download.
+                if slot_entry.get("status") in ("ok", "failed"):
+                    changed.append(f"{variant['id']}:{slot}")
+                    log(f"changed: {variant['id']} [{slot}] "
+                        f"beta no longer available")
+                continue
+            if recorded != latest or slot_entry.get("status") == "failed":
+                changed.append(f"{variant['id']}:{slot}")
+                log(f"changed: {variant['id']} [{slot}] "
                     f"{recorded} -> {latest}")
     if not changed:
         log("check: nothing changed")
@@ -1392,7 +1475,7 @@ def cmd_source_test(args):
     elif version is None:
         data = load_data()
         version = (data["variants"].get(args.variant, {})
-                   .get("channels", {}).get("stable", {})
+                   .get("channels", {}).get("stable_clone", {})
                    .get("stock_version"))
     log(f"source-test: {args.variant} from {args.source}, "
         f"version {version or '(latest)'}")

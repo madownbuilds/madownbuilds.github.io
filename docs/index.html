@@ -33,12 +33,17 @@
     <ul>
       <li>Every build here is <strong>ARM64-v8a only</strong>. That covers most
           phones sold in the last decade.</li>
-      <li>Google sign-in inside YouTube, YouTube Music and Google Photos needs
+      <li>Every app comes in two builds. <strong>Clone</strong> installs next
+          to the stock app under a different package name.
+          <strong>Standard</strong> keeps the original package name, so the
+          stock app must be uninstalled first.</li>
+      <li>Google sign-in inside the Clone builds of YouTube, YouTube Music
+          and Google Photos needs
           <a href="https://github.com/MorpheApp/MicroG-RE/releases">MicroG RE</a>
           installed <strong>first</strong>, with its battery usage set to
-          <strong>Unrestricted</strong>.</li>
-      <li>Cloned builds install next to the stock app. The rest need the stock
-          app uninstalled first.</li>
+          <strong>Unrestricted</strong>. Standard builds of those apps keep
+          the original package, so Google sign-in can fail there because
+          the signature differs from Google's.</li>
       <li>Stable uses the patch project\u2019s tested release. Beta uses its newest
           pre-release, so it can break in new and interesting ways.</li>
     </ul>

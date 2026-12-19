@@ -66,7 +66,9 @@ function packageLabel(variant, ch) {
 }
 
 function channelRow(name, ch, variant) {
-  const label = name === "beta" ? "Beta" : "Stable";
+  const [channel, mode] = name.split("_");
+  const label = (channel === "beta" ? "Beta" : "Stable") +
+    (variant.disguise ? "" : mode === "clone" ? " · Clone" : " · Standard");
   if (!ch || ch.status === "pending" || ch.status === "unavailable") {
     const note = ch && ch.status === "unavailable"
       ? "no beta bundle from this project right now"
@@ -106,8 +108,27 @@ function channelRow(name, ch, variant) {
       <summary>${summary}</summary>
       <ul>${note}${patches.map((p) => `<li>${esc(p)}</li>`).join("")}${failedHtml}</ul>
     </details>
-    <a class="btn ${name}" href="${esc(ch.download_url)}">${label === "Beta" ? "Beta" : "Download"}</a>
+    <a class="btn ${channel}" href="${esc(ch.download_url)}">${channel === "beta" ? "Beta" : "Download"}</a>
   </li>`;
+}
+
+function variantRows(v) {
+  const ch = v.channels || {};
+  const modes = v.disguise ? ["standard"] : ["clone", "standard"];
+  const rows = modes.map((m) =>
+    channelRow(`stable_${m}`, ch[`stable_${m}`], v));
+  const betaLive = modes.some((m) => {
+    const b = ch[`beta_${m}`];
+    return b && b.status !== "unavailable";
+  });
+  if (betaLive) {
+    rows.push(...modes.map((m) =>
+      channelRow(`beta_${m}`, ch[`beta_${m}`], v)));
+  } else if (!v.disguise || ch.beta_standard) {
+    rows.push(`<li class="asset"><span class="asset-name">Beta</span>
+      <span class="asset-meta">no beta bundle from this project right now</span></li>`);
+  }
+  return rows.join("");
 }
 
 async function main() {
@@ -122,8 +143,8 @@ async function main() {
     return;
   }
   const variants = Object.values(data.variants || {});
-  const ready = variants.reduce((n, v) => n + ["stable", "beta"].filter(
-    (c) => v.channels && v.channels[c] && v.channels[c].download_url).length, 0);
+  const ready = variants.reduce((n, v) => n + Object.values(v.channels || {})
+    .filter((c) => c && c.download_url && c.status !== "unavailable").length, 0);
   const stats = document.getElementById("generated");
   stats.innerHTML = `
     <div class="stat"><span class="stat-num">${ready}</span>
@@ -165,8 +186,7 @@ async function main() {
       ${vs.map((v) => `
         <h3>${esc(v.provider)}</h3>
         <ul class="assets">
-          ${channelRow("stable", v.channels && v.channels.stable, v)}
-          ${channelRow("beta", v.channels && v.channels.beta, v)}
+          ${variantRows(v)}
         </ul>`).join("")}
     </section>`).join("");
 }

@@ -98,7 +98,10 @@
       "provider": "jasonwu",
       "require_clone": true,
       "apkpure_slug": "gboard-the-google-keyboard",
-      "uptodown_slug": "gboard"
+      "uptodown_slug": "gboard",
+      "standard_disable_patches": [
+        "Package Rename"
+      ]
     },
     {
       "apkmirror_slug": "google-inc/photos",
@@ -110,7 +113,10 @@
       "provider": "madkarma",
       "require_clone": true,
       "apkpure_slug": "google-photos",
-      "uptodown_slug": "google-photos"
+      "uptodown_slug": "google-photos",
+      "standard_disable_patches": [
+        "GmsCore support"
+      ]
     },
     {
       "apkmirror_slug": "instagram/instagram",
@@ -125,7 +131,10 @@
       ],
       "require_clone": true,
       "apkpure_slug": "instagram",
-      "uptodown_slug": "instagram"
+      "uptodown_slug": "instagram",
+      "standard_disable_patches": [
+        "Clone Instagram"
+      ]
     },
     {
       "apkmirror_slug": "instagram/instagram",
@@ -162,7 +171,10 @@
       ],
       "require_clone": true,
       "apkpure_slug": "pinterest",
-      "uptodown_slug": "pinterest"
+      "uptodown_slug": "pinterest",
+      "standard_disable_patches": [
+        "GmsCore support"
+      ]
     },
     {
       "apkmirror_slug": "protonvpn/proton-vpn",
@@ -270,7 +282,10 @@
       ],
       "require_clone": true,
       "apkpure_slug": "youtube",
-      "uptodown_slug": "youtube"
+      "uptodown_slug": "youtube",
+      "standard_disable_patches": [
+        "GmsCore support"
+      ]
     },
     {
       "apkmirror_slug": "google-inc/youtube",
@@ -282,7 +297,10 @@
       "provider": "morphe",
       "require_clone": true,
       "apkpure_slug": "youtube",
-      "uptodown_slug": "youtube"
+      "uptodown_slug": "youtube",
+      "standard_disable_patches": [
+        "GmsCore support"
+      ]
     },
     {
       "apkmirror_slug": "google-inc/youtube-music",
@@ -300,7 +318,10 @@
       ],
       "require_clone": true,
       "apkpure_slug": "youtube-music",
-      "uptodown_slug": "youtube-music"
+      "uptodown_slug": "youtube-music",
+      "standard_disable_patches": [
+        "GmsCore support"
+      ]
     },
     {
       "apkmirror_slug": "google-inc/youtube-music",
@@ -312,7 +333,10 @@
       "provider": "morphe",
       "require_clone": true,
       "apkpure_slug": "youtube-music",
-      "uptodown_slug": "youtube-music"
+      "uptodown_slug": "youtube-music",
+      "standard_disable_patches": [
+        "GmsCore support"
+      ]
     }
   ]
 }
