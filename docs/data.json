@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T14:34:24Z",
+  "generated_at": "2026-12-19T14:43:34Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -188,7 +188,7 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "ok",
+          "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "453.0.0.57.79",
           "package": "com.instagram.android.clone",
@@ -336,7 +336,7 @@
           "failed_count": 0,
           "failed_patches": [],
           "error": "clone required but built package com.instagram.android matches original com.instagram.android; universal/clone patch did not take effect",
-          "attempted_at": "2026-12-16T08:34:53Z"
+          "attempted_at": "2026-12-19T14:43:31Z"
         },
         "beta": {
           "status": "ok",
@@ -469,7 +469,7 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "ok",
+          "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "14.42.0",
           "package": "com.pinterest.reseam",
@@ -592,7 +592,7 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "ok",
+          "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "2026.50.0",
           "package": "com.reddit.frontpage.reseam",
@@ -1113,7 +1113,7 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "ok",
+          "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "12.46.1-prod.01",
           "package": "com.twitter.android.reseam",
@@ -1313,7 +1313,7 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "ok",
+          "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "21.40.166",
           "package": "com.google.android.youtube.reseam",
@@ -1826,7 +1826,7 @@
           "failed_patches": []
         },
         "beta": {
-          "status": "ok",
+          "status": "unavailable",
           "bundle_version": "1.21.0-dev.1",
           "stock_version": "9.40.51",
           "package": "com.google.android.apps.youtube.music.reseam",
