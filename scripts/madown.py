@@ -221,6 +221,12 @@ def resolve_provider(cfg, provider_id, channel):
         beta = fn(src, "beta")
         if beta is None or (stable and beta["tag"] == stable["tag"]):
             return None
+        if stable:
+            def _vt(v):
+                base = str(v).lstrip("v").split("-")[0]
+                return tuple(int(x) if x.isdigit() else 0 for x in base.split("."))
+            if _vt(beta["version"]) <= _vt(stable["version"]):
+                return None
         return beta
     return fn(src, "stable")
 
