@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T17:54:09Z",
+  "generated_at": "2026-12-19T18:25:33Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -178,15 +178,17 @@
         },
         "beta_clone": {
           "status": "ok",
-          "bundle_version": "1.22.0-dev.1",
+          "channel": "beta",
+          "mode": "clone",
+          "bundle_version": "1.22.0-dev.2",
           "stock_version": "8.4.0.1038368332",
           "package": "app.reseam.android.apps.photos",
           "is_clone": true,
           "filename": "photos-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/photos-beta.apk",
           "size": 71462274,
-          "sha256": "2dd39b961d537763338082ea36cef87322ee766d7d05db7e82e3123214a07827",
-          "built_at": "2026-12-19T14:34:24Z",
+          "sha256": "e199c081bc1971300bca7af0973d13c562c066055ae4e6002987e25c30473bb2",
+          "built_at": "2026-12-19T18:24:14Z",
           "patches": [
             "GmsCore support",
             "Disable telemetry",
@@ -198,9 +200,7 @@
           "patches_mode": "applied",
           "applied_count": 6,
           "failed_count": 0,
-          "failed_patches": [],
-          "channel": "beta",
-          "mode": "clone"
+          "failed_patches": []
         },
         "stable_standard": {
           "status": "ok",
@@ -232,15 +232,15 @@
           "status": "ok",
           "channel": "beta",
           "mode": "standard",
-          "bundle_version": "1.22.0-dev.1",
+          "bundle_version": "1.22.0-dev.2",
           "stock_version": "8.4.0.1038368332",
           "package": "com.google.android.apps.photos",
           "is_clone": false,
           "filename": "photos-standard-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/photos-standard-beta.apk",
           "size": 71252926,
-          "sha256": "028631b105f51a48ca186dcc85f8c4cfd47c2e4ec9bf43151627535b62f482c9",
-          "built_at": "2026-12-19T15:31:53Z",
+          "sha256": "fad04d8d4871ac9cbf4a5945283fdb5253622b038028d307d7da3058854d0ff3",
+          "built_at": "2026-12-19T18:24:28Z",
           "patches": [
             "Disable telemetry",
             "Unlimited backup storage",
@@ -548,7 +548,7 @@
           "failed_count": 0,
           "failed_patches": [],
           "error": "clone build came out standard: built package com.instagram.android matches original com.instagram.android; universal/clone patch did not take effect",
-          "attempted_at": "2026-12-19T17:54:09Z",
+          "attempted_at": "2026-12-19T18:25:33Z",
           "channel": "stable",
           "mode": "clone"
         },
