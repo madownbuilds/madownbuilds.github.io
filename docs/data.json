@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T12:26:02Z",
+  "generated_at": "2026-12-19T14:34:24Z",
   "variants": {
     "gboard-jasonwu": {
       "app": "GBoard",
@@ -106,15 +106,15 @@
         },
         "beta": {
           "status": "ok",
-          "bundle_version": "1.21.0-dev.9",
+          "bundle_version": "1.22.0-dev.1",
           "stock_version": "8.4.0.1038368332",
           "package": "app.reseam.android.apps.photos",
           "is_clone": true,
           "filename": "photos-beta.apk",
           "download_url": "https://github.com/madownbuilds/madownbuilds.github.io/releases/download/all/photos-beta.apk",
-          "size": 71460086,
-          "sha256": "96b8c9b9f1a95195bd2bad5ee54fbb08da6c1d344fddac382737c3f1675193bf",
-          "built_at": "2026-12-18T10:50:59Z",
+          "size": 71462274,
+          "sha256": "2dd39b961d537763338082ea36cef87322ee766d7d05db7e82e3123214a07827",
+          "built_at": "2026-12-19T14:34:24Z",
           "patches": [
             "GmsCore support",
             "Disable telemetry",
