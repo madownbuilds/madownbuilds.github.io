@@ -68,10 +68,14 @@ function packageLabel(variant, ch) {
 function channelRow(name, ch, variant) {
   const [channel, mode] = name.split("_");
   const label = (channel === "beta" ? "Beta" : "Stable") +
-    (variant.disguise ? "" : mode === "clone" ? " · Clone" : " · Standard");
+    (variant.disguise ? ""
+      : mode === "clone" ? " · Clone"
+      : mode === "experimental" ? " · Experimental" : " · Standard");
   if (!ch || ch.status === "pending" || ch.status === "unavailable") {
     const note = ch && ch.status === "unavailable"
-      ? "no beta bundle from this project right now"
+      ? (mode === "experimental"
+        ? "no newer app version than the patches support right now"
+        : "no beta bundle from this project right now")
       : "first build is on its way";
     return `<li class="asset"><span class="asset-name">${label}</span>
       <span class="asset-meta">${note}</span></li>`;
@@ -127,6 +131,18 @@ function variantRows(v) {
   } else if (!v.disguise || ch.beta_standard) {
     rows.push(`<li class="asset"><span class="asset-name">Beta</span>
       <span class="asset-meta">no beta bundle from this project right now</span></li>`);
+  }
+  // Experimental (Morphe trio only): newest stock app version with
+  // the same patches, clone package. Hidden entirely when the newest
+  // stock is not newer than the bundle-supported version.
+  const expSlots = ["stable_experimental", "beta_experimental"]
+    .filter((s) => !ch[s] || ch[s].status !== "unavailable");
+  if ((v.experimental || ch.stable_experimental || ch.beta_experimental) &&
+      expSlots.length) {
+    rows.push(`<li class="exp-head"><span class="exp-title">Experimental</span>
+      <p class="exp-note">Newer app version than the patches officially
+      support — it may break. Clone package, installs beside the stock app.</p></li>`);
+    rows.push(...expSlots.map((s) => channelRow(s, ch[s], v)));
   }
   return rows.join("");
 }

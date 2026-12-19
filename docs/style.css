@@ -156,6 +156,16 @@ li.asset {
 .label.clone { background: #e2f2e6; color: #14532d; }
 .label.standard { background: #fbf0d3; color: #7a5c00; }
 
+li.exp-head { padding: 20px 2px 0; }
+.exp-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7a5c00;
+}
+.exp-note { margin: 2px 0 0; color: #5f6368; font-size: 0.9rem; }
+
 .asset-meta {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));

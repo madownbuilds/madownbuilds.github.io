@@ -33,7 +33,7 @@ on:
           - beta
           - both
       targets:
-        description: "Internal: comma list of variant:slot, slot = stable_clone/stable_standard/beta_clone/beta_standard (used by the check; overrides app/channel)"
+        description: "Internal: comma list of variant:slot, slot = stable_clone/stable_standard/beta_clone/beta_standard/stable_experimental/beta_experimental (used by the check; overrides app/channel)"
         type: string
         default: ""
 

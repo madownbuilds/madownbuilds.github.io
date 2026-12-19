@@ -4,7 +4,9 @@
 Subcommands:
   check [--dispatch]   Compare provider bundle versions against docs/data.json.
                        With --dispatch, trigger build.yml for changed targets.
-  build --targets id:slot[,id:slot...]  (slot = stable_clone, stable_standard, beta_clone, beta_standard)
+  build --targets id:slot[,id:slot...]  (slot = stable_clone, stable_standard,
+                       beta_clone, beta_standard, and for the Morphe trio
+                       stable_experimental / beta_experimental)
   build --app ALL|<variant-id> --channel stable|beta|both
 
 All logs go to stderr. Secrets are read from signing/signing.properties and
@@ -73,19 +75,25 @@ def load_config():
 
 
 CHANNELS = ("stable", "beta")
-MODES = ("clone", "standard")
+MODES = ("clone", "standard", "experimental")
+DEFAULT_MODES = ("clone", "standard")
 
 
 def modes_for(variant):
     """Every variant builds Clone and Standard; the disguised variant
-    stays Standard only (its definition lives in the private vault)."""
+    stays Standard only (its definition lives in the private vault).
+    Experimental (newest stock app version, clone package) exists only
+    for variants flagged "experimental" in config (the Morphe trio)."""
     if variant.get("disguise"):
         return ("standard",)
-    return tuple(variant.get("modes", MODES))
+    return tuple(variant.get("modes", DEFAULT_MODES))
 
 
 def slots_for(variant):
-    return [f"{ch}_{mode}" for ch in CHANNELS for mode in modes_for(variant)]
+    slots = [f"{ch}_{mode}" for ch in CHANNELS for mode in modes_for(variant)]
+    if variant.get("experimental") and not variant.get("disguise"):
+        slots += [f"{ch}_experimental" for ch in CHANNELS]
+    return slots
 
 
 def parse_slot(slot, variant=None):
@@ -717,18 +725,39 @@ def _file_link(page_html, patterns):
     return None
 
 
-def apkpure_download(variant, version, dest):
-    package = variant["package"]
+def _apkpure_version_list(package):
+    # curl via http_get, not urllib: the version list for big apps is
+    # large and urllib dies with IncompleteRead on it.
     api = ("https://tapi.pureapk.com/v3/get_app_his_version"
            f"?package_name={package}&hl=en")
-    req = urllib.request.Request(api, headers={
-        "User-Agent": UA,
+    data = http_json(api, headers={
         "Ual-Access-Businessid": "projecta",
         "Ual-Access-ProjectA": '{"device_info":{"os_ver":"34"}}',
     })
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.loads(r.read())
-    entries = data.get("version_list") or []
+    return data.get("version_list") or []
+
+
+def apkpure_latest_version(package):
+    """Newest clean stock version APKPure lists for a package, or None.
+    This is the experimental slots' version discovery: cheap JSON, no
+    FlareSolverr, so the 30-minute check can use it too. Suffixed
+    listings (e.g. "21.51.367-SECONDARY") are ignored; the actual APK
+    still comes through download_stock pinned to this version, with
+    APKMirror primary and the same arm64/package gates."""
+    try:
+        entries = _apkpure_version_list(package)
+    except Exception as e:  # noqa: BLE001 - discovery is best-effort
+        log(f"APKPure latest-version lookup failed for {package}: {e}")
+        return None
+    versions = [e.get("version_name") for e in entries
+                if re.fullmatch(r"\d+(\.\d+)+", e.get("version_name") or "")]
+    if not versions:
+        return None
+    return max(versions, key=version_key)
+
+
+def apkpure_download(variant, version, dest):
+    entries = _apkpure_version_list(variant["package"])
     if version:
         entries = [e for e in entries
                    if e.get("version_name") == version]
@@ -959,14 +988,18 @@ def patch_morphe(variant, mode, bundle_path, stock_apk, out_apk, signing):
     # enable_patches / morphe_options are the clone mechanism (Clone,
     # Clone app, NewX: Clone + package options). Standard mode omits
     # them and disables default-on rename/GmsCore patches instead, so
-    # the built APK keeps the original package name.
+    # the built APK keeps the original package name. Experimental mode
+    # is a clone build on a newer-than-supported stock version, so it
+    # also passes --force (skip the CLI's version-compatibility check).
     cmd = ["java", "-jar", str(WORK / "tools" / "morphe.jar"), "patch",
            "-p", str(bundle_path)]
-    if mode == "clone":
+    if mode in ("clone", "experimental"):
         for name in variant.get("enable_patches", []):
             cmd += ["--enable", name]
         for opt in variant.get("morphe_options", []):
             cmd += ["-O" + opt]
+        if mode == "experimental":
+            cmd += ["--force"]
     else:
         for name in variant.get("standard_disable_patches", []):
             cmd += ["--disable", name]
@@ -989,7 +1022,7 @@ def patch_reseam(cfg, variant, mode, bundles, stock_apk, out_apk, signing):
         key = cfg["providers"][provider_id].get("trust_key")
         if key:
             cmd += ["--trust", key]
-    if mode == "clone":
+    if mode in ("clone", "experimental"):
         for name in variant.get("enable_patches", []):
             cmd += ["--enable", name]
         for opt in variant.get("reseam_options", []):
@@ -1097,9 +1130,13 @@ def publish(apk):
 
 def output_name(variant, channel, mode):
     # Clone names are unchanged from before (existing download URLs
-    # keep working); standard builds get a -standard suffix. The
+    # keep working); standard builds get a -standard suffix and
+    # experimental builds -experimental / -beta-experimental. The
     # disguised variant is standard-only and keeps its plain name.
     base = variant["output"][:-4]
+    if mode == "experimental":
+        base += "-beta-experimental" if channel == "beta" else "-experimental"
+        return base + ".apk"
     if mode == "standard" and not variant.get("disguise"):
         base += "-standard"
     if channel == "beta":
@@ -1186,6 +1223,8 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
                               if len(p) > 3)
     entry["original_package"] = None if variant.get("disguise") else variant["package"]
     entry["disguise"] = bool(variant.get("disguise"))
+    entry["experimental"] = bool(variant.get("experimental")) \
+        and not variant.get("disguise")
     prev = entry["channels"].get(slot, {})
 
     def fail(msg):
@@ -1212,7 +1251,30 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
         resolved, bundle_path, patches = bundle_cache[cache_key]
         log(f"{vid} [{slot}]: bundle {provider_id} {resolved['version']}")
 
-        stock_version = supported_stock_version(patches, variant["package"])
+        supported_version = supported_stock_version(patches, variant["package"])
+        stock_version = supported_version
+        if mode == "experimental":
+            # Newest available stock, clone package. When the newest
+            # stock is not newer than what the bundle officially
+            # supports (or cannot be determined), there is nothing
+            # experimental to offer: mark unavailable, never failed,
+            # and record what was checked so the 30-minute check does
+            # not re-dispatch until a newer stock or bundle appears.
+            latest_stock = apkpure_latest_version(variant["package"])
+            log(f"{vid} [{slot}]: latest stock {latest_stock}, "
+                f"bundle supports {supported_version}")
+            if latest_stock is None or (supported_version and
+                    version_key(latest_stock) <= version_key(supported_version)):
+                entry["channels"][slot] = {
+                    **prev, "status": "unavailable",
+                    "bundle_version": resolved["version"],
+                    "checked_stock_version": latest_stock,
+                    "supported_stock_version": supported_version}
+                save_data(data)
+                log(f"{vid} [{slot}]: no newer stock than supported, "
+                    f"experimental suppressed")
+                return "unavailable"
+            stock_version = latest_stock
         stock_apk = WORK / "stock" / f"{vid}-{stock_version or 'latest'}.apk"
         if not stock_apk.exists():
             _, stock_version = download_stock(
@@ -1231,7 +1293,7 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
         log(f"{vid} [{slot}]: original package {original_package}")
         generic = generic_patch_names(
             patches, variant["package"],
-            variant.get("enable_patches", ()) if mode == "clone" else (),
+            variant.get("enable_patches", ()) if mode != "standard" else (),
             variant.get("standard_disable_patches", ())
             if mode == "standard" else ())
         if kind == "morphe":
@@ -1294,15 +1356,16 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
         is_clone = bool(info["package"]) and info["package"] != original_package
         log(f"{vid} [{slot}]: built package {info['package']} "
             f"({'clone' if is_clone else 'standard'})")
-        if mode == "clone" and not is_clone:
-            fail(f"clone build came out standard: built package "
+        if mode in ("clone", "experimental") and not is_clone:
+            fail(f"{mode} build came out standard: built package "
                  f"{info['package']} matches original {original_package}; "
                  f"universal/clone patch did not take effect")
         if mode == "standard" and is_clone:
             fail(f"standard build came out clone: built package "
                  f"{info['package']} != original {original_package}; "
                  f"a rename patch is still applying")
-        if mode == "clone" and variant.get("expected_package") and \
+        if mode in ("clone", "experimental") and \
+                variant.get("expected_package") and \
                 info["package"] and \
                 info["package"] != variant["expected_package"]:
             log(f"WARNING {vid}: package {info['package']} != expected "
@@ -1335,6 +1398,10 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
             "failed_count": len(failed),
             "failed_patches": shown_failed,
         }
+        if mode == "experimental":
+            entry["channels"][slot]["supported_stock_version"] = \
+                supported_version
+            entry["channels"][slot]["checked_stock_version"] = stock_version
         save_data(data)
         log(f"{vid} [{slot}]: published {out_apk.name}")
         return "ok"
@@ -1392,9 +1459,10 @@ def cmd_check(args):
     data = load_data()
     changed = []
     provider_versions = {}
+    latest_stock_cache = {}
     for variant in cfg["variants"]:
         for slot in slots_for(variant):
-            channel, _mode = parse_slot(slot, variant)
+            channel, mode = parse_slot(slot, variant)
             key = (variant["provider"], channel)
             if key not in provider_versions:
                 try:
@@ -1422,6 +1490,34 @@ def cmd_check(args):
                 changed.append(f"{variant['id']}:{slot}")
                 log(f"changed: {variant['id']} [{slot}] "
                     f"{recorded} -> {latest}")
+            elif mode == "experimental":
+                # Bundle unchanged, but a newer stock app version may
+                # have appeared since the experimental build (or since
+                # it was suppressed as not-newer-than-supported).
+                package = variant["package"]
+                if package not in latest_stock_cache:
+                    latest_stock_cache[package] = \
+                        apkpure_latest_version(package)
+                latest_stock = latest_stock_cache[package]
+                channels = (data["variants"].get(variant["id"], {})
+                            .get("channels", {}))
+                supported = (channels.get(f"{channel}_clone", {})
+                             .get("stock_version")
+                             or channels.get(f"{channel}_standard", {})
+                             .get("stock_version")
+                             or slot_entry.get("supported_stock_version"))
+                built_stock = slot_entry.get("stock_version")
+                if latest_stock and supported and \
+                        version_key(latest_stock) > version_key(supported) and \
+                        not (built_stock and slot_entry.get("status") == "ok"
+                             and version_key(built_stock)
+                             >= version_key(latest_stock)) and \
+                        not (slot_entry.get("status") == "unavailable"
+                             and slot_entry.get("checked_stock_version")
+                             == latest_stock):
+                    changed.append(f"{variant['id']}:{slot}")
+                    log(f"changed: {variant['id']} [{slot}] newer stock "
+                        f"{latest_stock} (supported {supported})")
     if not changed:
         log("check: nothing changed")
         return 0

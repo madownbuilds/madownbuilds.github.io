@@ -7,7 +7,12 @@ to the [`all` release](../../releases/tag/all). Download page:
 Checks run **every 30 minutes**; when a patch provider ships a new bundle,
 the affected apps are detected and building within ~30 minutes of release.
 Stable = newest stable bundle, Beta = newest prerelease bundle (shown only
-when a prerelease newer than stable exists).
+when a prerelease newer than stable exists). Every app is built as both a
+Clone (renamed package, installs beside the stock app) and a Standard
+(original package) build, in both channels. YouTube, YouTube Music and
+Reddit (Morphe) additionally get Experimental builds: the newest available
+stock app version with the same patches, clone package, shown only while
+that version is newer than the one the patches officially support.
 
 ## Apps
 

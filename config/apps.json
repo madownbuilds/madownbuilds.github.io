@@ -231,7 +231,8 @@
       ],
       "require_clone": true,
       "apkpure_slug": "reddit",
-      "uptodown_slug": "reddit"
+      "uptodown_slug": "reddit",
+      "experimental": true
     },
     {
       "apkmirror_slug": "x-corp/twitter",
@@ -300,7 +301,8 @@
       "uptodown_slug": "youtube",
       "standard_disable_patches": [
         "GmsCore support"
-      ]
+      ],
+      "experimental": true
     },
     {
       "apkmirror_slug": "google-inc/youtube-music",
@@ -336,7 +338,8 @@
       "uptodown_slug": "youtube-music",
       "standard_disable_patches": [
         "GmsCore support"
-      ]
+      ],
+      "experimental": true
     }
   ]
 }
