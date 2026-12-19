@@ -284,6 +284,7 @@ def parse_morphe_metadata(raw):
     patches = []
     for p in raw.get("patches", []):
         pkgs = {}
+        exp_pkgs = {}
         compat = p.get("compatiblePackages")
         if isinstance(compat, dict):  # older format: {pkg: [versions]}
             for pkg, versions in compat.items():
@@ -291,17 +292,23 @@ def parse_morphe_metadata(raw):
         elif isinstance(compat, list):
             for c in compat:
                 versions = []
+                exp_versions = []
                 for t in c.get("targets") or []:
-                    if t.get("version") and not t.get("isExperimental"):
+                    if not t.get("version"):
+                        continue
+                    if t.get("isExperimental"):
+                        exp_versions.append(t["version"])
+                    else:
                         versions.append(t["version"])
                 if not versions:  # fall back to experimental targets
-                    versions = [t["version"] for t in c.get("targets") or []
-                                if t.get("version")]
+                    versions = exp_versions
                 pkgs[c["packageName"]] = versions
+                exp_pkgs[c["packageName"]] = exp_versions
         patches.append({
             "name": p.get("name"), "id": p.get("name"),
             "default": bool(p.get("default", p.get("use", True))),
-            "hidden": bool(p.get("hidden", False)), "packages": pkgs})
+            "hidden": bool(p.get("hidden", False)), "packages": pkgs,
+            "experimental_packages": exp_pkgs})
     return patches
 
 
@@ -321,7 +328,8 @@ def parse_reseam_metadata(raw, index_release=None):
         patches.append({
             "name": p.get("name"), "id": p.get("id"),
             "default": bool(p.get("enabled_by_default", True)),
-            "hidden": bool(p.get("hidden", False)), "packages": pkgs})
+            "hidden": bool(p.get("hidden", False)), "packages": pkgs,
+            "experimental_packages": {}})
     return patches
 
 
@@ -363,6 +371,20 @@ def supported_stock_version(patches, package):
     versions = set()
     for p in patches:
         versions.update(p["packages"].get(package, []))
+    versions = {v for v in versions if v}
+    if not versions:
+        return None
+    return max(versions, key=version_key)
+
+
+def experimental_stock_version(patches, package):
+    """Newest stock version the bundle itself declares experimental
+    targets for, or None. Beyond this the patcher has not even
+    fingerprint-checked the app (YT Music 9.51.51 vs declared 9.50.51
+    failed 66 of 69 patches), so experimental builds cap here."""
+    versions = set()
+    for p in patches:
+        versions.update(p.get("experimental_packages", {}).get(package, []))
     versions = {v for v in versions if v}
     if not versions:
         return None
@@ -1253,18 +1275,29 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
 
         supported_version = supported_stock_version(patches, variant["package"])
         stock_version = supported_version
+        discovered_latest = None
         if mode == "experimental":
-            # Newest available stock, clone package. When the newest
-            # stock is not newer than what the bundle officially
-            # supports (or cannot be determined), there is nothing
-            # experimental to offer: mark unavailable, never failed,
-            # and record what was checked so the 30-minute check does
-            # not re-dispatch until a newer stock or bundle appears.
+            # Newest available stock, clone package, capped at the
+            # newest version the bundle declares experimental targets
+            # for. When that is not newer than what the bundle
+            # officially supports (or cannot be determined), there is
+            # nothing experimental to offer: mark unavailable, never
+            # failed, and record what was checked so the 30-minute
+            # check does not re-dispatch until a newer stock or
+            # bundle appears.
             latest_stock = apkpure_latest_version(variant["package"])
+            discovered_latest = latest_stock
+            cap = experimental_stock_version(patches, variant["package"])
+            target_stock = latest_stock
+            if cap and latest_stock and \
+                    version_key(cap) < version_key(latest_stock):
+                target_stock = cap
             log(f"{vid} [{slot}]: latest stock {latest_stock}, "
-                f"bundle supports {supported_version}")
-            if latest_stock is None or (supported_version and
-                    version_key(latest_stock) <= version_key(supported_version)):
+                f"bundle experimental cap {cap}, "
+                f"bundle supports {supported_version}, "
+                f"building on {target_stock}")
+            if target_stock is None or (supported_version and
+                    version_key(target_stock) <= version_key(supported_version)):
                 entry["channels"][slot] = {
                     **prev, "status": "unavailable",
                     "bundle_version": resolved["version"],
@@ -1274,7 +1307,17 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
                 log(f"{vid} [{slot}]: no newer stock than supported, "
                     f"experimental suppressed")
                 return "unavailable"
-            stock_version = latest_stock
+            prev_stock = prev.get("stock_version") or ""
+            prev_clean = re.match(r"\d+(\.\d+)+", prev_stock)
+            if prev.get("status") == "ok" and prev_clean and \
+                    version_key(prev_clean.group(0)) > version_key(target_stock):
+                # Already built successfully on a newer stock than
+                # the current cap allows (e.g. stable bundle cap lags
+                # beta). Never downgrade the experimental stock.
+                target_stock = prev_clean.group(0)
+                log(f"{vid} [{slot}]: keeping experimental stock "
+                    f"{target_stock} from previous build")
+            stock_version = target_stock
         stock_apk = WORK / "stock" / f"{vid}-{stock_version or 'latest'}.apk"
         if not stock_apk.exists():
             _, stock_version = download_stock(
@@ -1345,6 +1388,12 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
             patches_mode = "applied" if applied else "generic"
             if not applied:
                 applied = [n for n in generic if n not in failed]
+        if mode == "standard":
+            # Intentionally disabled rename/GmsCore patches can be
+            # mentioned as skipped in CLI output; that is the design,
+            # not a failure. Genuine dependents still surface.
+            failed = [f for f in failed
+                      if f not in variant.get("standard_disable_patches", ())]
         log(f"{vid} [{slot}]: patch rc={rc} applied={len(applied)} "
             f"failed={len(failed)} mode={patches_mode}")
         if rc != 0 or not out_apk.exists():
@@ -1401,7 +1450,11 @@ def build_variant(cfg, data, variant, slot, signing, bundle_cache):
         if mode == "experimental":
             entry["channels"][slot]["supported_stock_version"] = \
                 supported_version
-            entry["channels"][slot]["checked_stock_version"] = stock_version
+            # Record the newest stock seen, not just the one built
+            # on, so the check does not re-dispatch every cycle while
+            # the bundle cap holds the build below the latest stock.
+            entry["channels"][slot]["checked_stock_version"] = \
+                discovered_latest or stock_version
         save_data(data)
         log(f"{vid} [{slot}]: published {out_apk.name}")
         return "ok"
@@ -1512,7 +1565,7 @@ def cmd_check(args):
                         not (built_stock and slot_entry.get("status") == "ok"
                              and version_key(built_stock)
                              >= version_key(latest_stock)) and \
-                        not (slot_entry.get("status") == "unavailable"
+                        not (slot_entry.get("status") in ("ok", "unavailable")
                              and slot_entry.get("checked_stock_version")
                              == latest_stock):
                     changed.append(f"{variant['id']}:{slot}")

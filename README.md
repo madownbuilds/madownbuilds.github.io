@@ -10,9 +10,10 @@ Stable = newest stable bundle, Beta = newest prerelease bundle (shown only
 when a prerelease newer than stable exists). Every app is built as both a
 Clone (renamed package, installs beside the stock app) and a Standard
 (original package) build, in both channels. YouTube, YouTube Music and
-Reddit (Morphe) additionally get Experimental builds: the newest available
-stock app version with the same patches, clone package, shown only while
-that version is newer than the one the patches officially support.
+Reddit (Morphe) additionally get Experimental builds: the newest stock app
+version the bundle declares experimental support for (never beyond the
+newest available), with the same patches and clone package, shown only
+while that version is newer than the one the patches officially support.
 
 ## Apps
 
